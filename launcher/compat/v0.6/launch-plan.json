@@ -2,7 +2,7 @@
   "protocol": "run-v1",
   "title": "title.exe",
   "sources": {
-    "launch.ps1": "de28f173888e2d3753293c2e5f7173d8e2a7784c6d60d3bbcaa8cfa56424fdef",
+    "launch.ps1": "953b28214ea51d3bfc3f2e388774efbba3b2a1bfca4f6ecb2cee6ad2532f9e4d",
     "tracks.ps1": "c3f47301deea0da6fa55a738408f3a4282504d65bb626f516076b9f4c84a0c30",
     "gamesettings.ps1": "50f66a72d9b4336167f852685650ec8c6e79ab8a7a0a16d29dd24e3200c9c144",
     "setup.ps1": "18f85345b61e01c6bb1d33985c81e027483a981a298db8463871271711fbe71e",
@@ -23,7 +23,7 @@
     "LARP_COPY_MEMO": "0",
     "LARP_CS_S23_SINGLE_BANK": "1",
     "LARP_CS_SINGLE_ROOT": "1",
-    "LARP_DEEP_BARRIERS": "1",
+    "LARP_DEEP_BARRIERS": "0",
     "LARP_DESC_READ_YIELD": "1",
     "LARP_DESC_WAIT_ON_ADDR": "0",
     "LARP_DISCARD_ZERO": "auto",

@@ -1,7 +1,7 @@
 use crate::*;
 pub const V06: &str = "v0.6";
-pub const V06_V3: &str = "3555b3e713ba9468c9458fd85d23ab267e42da1c9719568198d68ad8cf5cae8b";
-pub const V06_ZEN: &str = "ff06a07e00f823696949f0aa31879b369d6f8a4bb40c52ea7e7a5ebd2bf20b54";
+pub const V06_V3: &str = "516ab4598a7ffec2cd3be7a88606a6dc07d7fd79845cc230afef5a9852207405";
+pub const V06_ZEN: &str = "5d0e3b2dc0fe6e9b36a988041c08bc15e5d77393da1495e5be8fdcb29d0a4764";
 
 pub const REQUIREMENT: &str = "This clean-room launcher requires a v0.6.0 runtime install.";
 
@@ -9,9 +9,11 @@ pub fn canonical(tag: &str) -> &str {
     if tag == "v0.6.0"
         || tag == "v0.6.1"
         || tag == "v0.6.2"
+        || tag == "v0.6.3"
         || tag.starts_with("v0.6.0-")
         || tag.starts_with("v0.6.1-")
         || tag.starts_with("v0.6.2-")
+        || tag.starts_with("v0.6.3-")
         || tag.starts_with("v0.6-")
     {
         V06

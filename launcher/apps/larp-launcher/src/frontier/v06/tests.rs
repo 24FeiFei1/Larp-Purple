@@ -333,13 +333,16 @@ fn v06_pins_are_version_and_leaf_specific() -> Result<()> {
             "v0.6.1-hotfix",
             "v0.6.2",
             "v0.6.2-hotfix",
+            "v0.6.3",
+            "v0.6.3-hotfix",
             "v0.6-experimental",
         ] {
             assert_eq!(legacy::identify(tag, leaf, sha), Some(arch));
             assert_eq!(legacy::load_for(tag)?.index.release, legacy::V06);
         }
         for other in [
-            "v0.5.3", "v0.5.1", "v0.60", "v0.6.3", "v0.6.10", "v0.6.20", "v0.6.1.0", "v0.6.2.0",
+            "v0.5.3", "v0.5.1", "v0.60", "v0.6.4", "v0.6.10", "v0.6.20", "v0.6.30", "v0.6.1.0",
+            "v0.6.2.0", "v0.6.3.0",
         ] {
             assert_eq!(legacy::identify(other, leaf, sha), None);
         }
@@ -450,7 +453,7 @@ fn runtime_keyset_and_nullable_tune() -> Result<()> {
         assert!(l.plan.inherit.iter().any(|k| k == key));
         assert_eq!(l.plan.defaults[key], value);
     }
-    assert_eq!(l.plan.defaults["LARP_DEEP_BARRIERS"], "1");
+    assert_eq!(l.plan.defaults["LARP_DEEP_BARRIERS"], "0");
     assert_eq!(l.plan.defaults["LARP_SMT_POLICY"], "prio");
     assert_eq!(l.plan.defaults["LARP_LIGHTING_SPLIT_4WAY"], "1");
     assert_eq!(l.plan.defaults["LARP_NATIVE_FENCE_WAIT"], "0");

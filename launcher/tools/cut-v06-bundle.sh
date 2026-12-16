@@ -52,7 +52,7 @@ key.verify(d.joinpath("index.sig").read_bytes(), d.joinpath("index.sha256").read
 SIG
 reference=$(jq -er .commit compat/v0.6/manifest.json)
 rc_base=0ef0ff1efede9c27187a24cf0b492730569d99c7
-frontier_tree=448ac1587e516ae20288ab8d14825377ead6173d
+frontier_tree=8dfa91f853ee0835752af8f28897b4082865c172
 verify_frontier() {
     local changes
     engine=$(git -C "$repo" rev-parse HEAD) || exit 2
