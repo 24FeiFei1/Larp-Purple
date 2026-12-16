@@ -1,0 +1,9 @@
+{
+  "commit": "a712fff998f9029250bffb238fffd5b35e00d79d",
+  "files": {
+    "bin/larp.exe": "V06_V3",
+    "bin/larp-znver5.exe": "V06_ZEN"
+  },
+  "release": "v0.6",
+  "universal_zip": null
+}
