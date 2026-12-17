@@ -2,13 +2,13 @@
 
 General-purpose Windows x64 compatibility and translation runtime for Xbox Series (GDK) titles.
 
-[Download for Windows x64](https://github.com/larp-more-better/larp-more-better/releases/download/v0.6.3/larp-more-better-v0.6.3-universal.zip) | [Release notes](https://git.gtahub.st/larp-more-better/larp-more-better/releases/tag/v0.6.3) | [GitHub mirror](https://github.com/larp-more-better/larp-more-better/releases/tag/v0.6.3) | [GPL-3.0 corresponding source](https://git.gtahub.st/larp-more-better/larp-more-better/archive/v0.6.3.zip)
+[Download for Windows x64](https://github.com/larp-more-better/larp-more-better/releases/download/v0.6.3/larp-more-better-v0.6.3-universal.zip) | [Release notes](https://git.gtahub.st/larp-more-better/larp-more-better/releases/tag/v0.6.3) | [GitHub mirror](https://github.com/larp-more-better/larp-more-better/releases/tag/v0.6.3) | [GPL-3.0 corresponding source](https://git.gtahub.st/larp-more-better/larp-more-better/archive/v0.6.3.zip) | [Credits and build lineage](CREDITS.md)
 
 > **No proprietary title files or copyrighted game assets are included.** You must supply your own legally owned Xbox Series (GDK) title directory.
 
 ## Upgrading from v0.6.0, v0.6.1 or v0.6.2
 
-**Extract v0.6.3 into a fresh folder, or delete your old `bin\shader-replace\` folder.** v0.6.3 ships no `bin\shader-replace\` folder and translates every shader natively. If you extract over an older install, the old folder stays behind and its `.dxil` files keep loading, overriding the native v0.6.3 shaders and holding back native v0.6 RT/GI performance. After extracting into a fresh folder, copy your `data\` saves, `game-dir.txt`, `options.ini`, `bindings.ini` and `env.ini` from the old install. An old `options.ini` that says `shader_replace = on` or `auto` is fine: with no `bin\shader-replace\` folder, both use native translation.
+**Extract v0.6.3 into a fresh folder or delete your old `bin\shader-replace\` folder.** v0.6.3 ships no `bin\shader-replace\` folder and translates every shader natively. If you extract over an older install, the old folder stays behind and its `.dxil` files keep loading, overriding the native v0.6.3 shaders and holding back native v0.6 RT/GI performance. After extracting into a fresh folder, copy your `data\` saves, `game-dir.txt`, `options.ini`, `bindings.ini` and `env.ini` from the old install. An old `options.ini` that says `shader_replace = on` or `auto` is fine: with no `bin\shader-replace\` folder, both use native translation.
 
 **v0.6.3 rebuilds the shader cache once.** It keeps the `cache-v06` folder, but the native shader compiler changed, so the first launch recompiles shaders into it.
 
@@ -18,9 +18,9 @@ General-purpose Windows x64 compatibility and translation runtime for Xbox Serie
 
 ## What's new in v0.6.3
 
-- **RTX 20, 30 and 40-series black sky bars and black blotches fixed natively.** The fault was in the native translation of `CS_SortRayTiles` (`a1bf269d5b19f025`), a ray-tile radix sort, and of its sibling radix sort (`b1317a69b11072be`). The histogram scan that follows each lane-divergent list loop now goes through shared memory instead of wave operations, so it gives the same result whether or not the lanes have reconverged. Each list loop's iteration limit now leaves through the loop's own exit instead of ending the shader early. Group-indexed shared-memory accesses past the program's allocation now follow the console GPU's rule: reads give 0 and writes are dropped, so they no longer touch the translator's own scratch memory.
+- **RTX 20, 30 and 40-series black sky bars and black blotches fixed natively.** The fault was in the native translation of `CS_SortRayTiles` (`a1bf269d5b19f025`), a ray-tile radix sort and of its sibling radix sort (`b1317a69b11072be`). The histogram scan that follows each lane-divergent list loop now goes through shared memory instead of wave operations, so it gives the same result whether or not the lanes have reconverged. Each list loop's iteration limit now leaves through the loop's own exit instead of ending the shader early. Group-indexed shared-memory accesses past the program's allocation now follow the console GPU's rule: reads give 0 and writes are dropped, so they no longer touch the translator's own scratch memory.
 - **Frame generation flicker safety.** Three barrier and heap shortcuts are now off by default: `LARP_HEAP_PASS_CLAIM`, `LARP_DEEP_BARRIERS` and `LARP_COPY_BATCH_BARRIERS`. The engine uses the conservative D3D12 barriers and refreshes the descriptor heap one frame at a time, which guards against the tree and barrier flicker some players saw with frame generation on. `launcher.cmd`, Desktop Launcher and the engine itself now share these defaults.
-- **No more `bin\shader-replace\`.** The v0.5.3 shader pack is gone from the package. Every shader is translated natively, so skies and the world render cleanly on RTX 20, 30 and 40-series cards, the native v0.6 ray-traced lighting and GI programs (including `ScreenProbes_TraceRays`) run at their native v0.6 speed instead of their older pack versions, and the download is smaller. `options.ini` ships with `shader_replace = auto`, which uses native translation while `bin\shader-replace\` is absent and still loads `.dxil` files you add there yourself.
+- **No more `bin\shader-replace\`.** The v0.5.3 shader pack is gone from the package. Every shader is translated natively, so skies and the world render cleanly on RTX 20, 30 and 40-series cards, the native v0.6 ray-traced lighting and GI programs (including `ScreenProbes_TraceRays`) run at their native v0.6 speed instead of their older pack versions and the download is smaller. `options.ini` ships with `shader_replace = auto`, which uses native translation while `bin\shader-replace\` is absent and still loads `.dxil` files you add there yourself.
 - **One-time shader cache rebuild.** The native shader compiler changed, so the first launch recompiles shaders into `cache-v06` once.
 
 Thanks to **zecadinha** and **skodar** for helping track down and verify the RTX 40-series shader issue.
@@ -29,8 +29,8 @@ Thanks to **zecadinha** and **skodar** for helping track down and verify the RTX
 
 - **Controller menu chord off by default.** Start and Select now reach the game at once, with no wait. To open the menu from a controller again, turn on **Controller Menu Chord** in F10 > **Controls**. Start+Select then opens it, with a short wait on each press. F10 always opens it.
 - **Native shader compiler fixes.** The four tiled shadow classifier programs now add up only live lanes and read packed tile flags as 32-bit values. Compute groups that run as a single wave on NVIDIA now wait at the merge point after shared-memory writes, so later reads see those writes. Where the bundled v0.5.3 pack had its own hand-fixed version of a program, that version was used while the pack was on. The first launch rebuilt `cache-v06` once.
-- **`shader_replace` defaults to `auto`.** In both Desktop Launcher and `launcher.cmd`, `auto` loads `bin\shader-replace\` whenever that folder holds `.dxil` files and otherwise translates natively. `on` and `off` work as before, and an explicit `LARP_SHADER_REPLACE` in `env.ini` still wins.
-- **Tiled shadows switch.** `LARP_TILED_SHADOWS=stripped` in `env.ini` strips the 12 tiled shadow programs. The v0.5.3 pack replaced one of them, and the pack's version won while the pack was on. Without the switch, hosts other than native Windows NVIDIA (for example NVIDIA under Wine or Proton) take the same tiled shadow path as v0.6.0 again. v0.6.1 had moved them to the stripped forms.
+- **`shader_replace` defaults to `auto`.** In both Desktop Launcher and `launcher.cmd`, `auto` loads `bin\shader-replace\` whenever that folder holds `.dxil` files and otherwise translates natively. `on` and `off` work as before and an explicit `LARP_SHADER_REPLACE` in `env.ini` still wins.
+- **Tiled shadows switch.** `LARP_TILED_SHADOWS=stripped` in `env.ini` strips the 12 tiled shadow programs. The v0.5.3 pack replaced one of them and the pack's version won while the pack was on. Without the switch, hosts other than native Windows NVIDIA (for example NVIDIA under Wine or Proton) take the same tiled shadow path as v0.6.0 again. v0.6.1 had moved them to the stripped forms.
 
 ## What's new in v0.6.1
 
@@ -66,6 +66,12 @@ The launcher selects `bin\larp-znver5.exe` on AMD Zen 5 and `bin\larp.exe` on ot
 
 ## Integrity and credits
 
-This source tree is built from engine commit `e605cbd`. Each Windows package carries `BUILD.txt` with its build details, and the [release page](https://git.gtahub.st/larp-more-better/larp-more-better/releases/tag/v0.6.3) lists the package hashes in `SHA256SUMS.txt`. The source is GPL-3.0-or-later. See [LICENSE](LICENSE) and [THIRD-PARTY.txt](packaging/frontier-launcher/THIRD-PARTY.txt) for licenses and credits, and [docs/releases.md](docs/releases.md) for SHA-256 verification.
+larp-frontier is the base repository for larp-more-better and was built by CuddlyBlanket (https://git.gtahub.st/cuddlyblanket/larp-frontier) under GPL-3.0-or-later.
+
+This is the source tree for the engine, with the specific commit e605cbd and the larp-launcher source as well.
+
+[CREDITS.md](CREDITS.md) contains some information about larp-frontier and its base commit as well as some commands to reproduce the engine and the launcher.
+
+Each windows archive has some text files with it as well such as BUILD.txt and SHA256SUMS.txt. There are also some other files related to licensing and a release notes file. See [LICENSE](LICENSE), [THIRD-PARTY.txt](packaging/frontier-launcher/THIRD-PARTY.txt) and [docs/releases.md](docs/releases.md).
 
 Full engine source is at the repository root (`Cargo.toml`, `crates/`, `apps/`) and the Desktop Launcher (`larp-launcher.exe`) source is in [`launcher/`](launcher/).
