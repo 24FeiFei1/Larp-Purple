@@ -27,7 +27,6 @@ const checksum = asset(latest, /^SHA256SUMS\.txt$/)?.browser_download_url;
 const tourRelease = releases.find(release => asset(release, /^launcher-tour\.gif$/));
 const launcherTour = asset(tourRelease, /^launcher-tour\.gif$/)?.browser_download_url;
 const tourPoster = asset(tourRelease, /^launcher-tour-poster\.png$/)?.browser_download_url;
-const introGif = releases.map(release => asset(release, /^larp-purple-intro\.gif$/)).find(Boolean)?.browser_download_url;
 const redist = "https://aka.ms/vc14/vc_redist.x64.exe";
 const launcherImage = /^launcher-verified-[\w-]+\.(?:png|webp)$/i;
 const galleryRelease = releases.find(release => release.assets.some(item => launcherImage.test(item.name)));
@@ -176,8 +175,7 @@ function page(lang, root) {
 
     <section class="wrap section" tabindex="0" id="media">
       <h2>${tr ? "Medya" : "Media"}</h2>
-      <div class="media-pair">
-        ${launcherTour && tourPoster ? `<article class="media-layout">
+      ${launcherTour && tourPoster ? `<article class="media-layout">
           <a class="tour-preview" aria-label="${tr ? "Arayüz turunu izle" : "Play launcher tour"}" data-tour href="${escape(launcherTour)}">
             <img src="${escape(tourPoster)}" width="1120" height="700" loading="lazy" alt="">
             <span class="button">${icon("M8 5l12 7-12 7z")} ${tr ? "Arayüz turunu izle" : "Play launcher tour"}</span>
@@ -186,24 +184,7 @@ function page(lang, root) {
             <h3>${tr ? "Başlatıcı turu" : "Launcher tour"}</h3>
             <p class="muted">${tr ? "Grafik ve HDR ayarlarını, kayıt yedeklerini ve tanılama araçlarını keşfedin." : "Explore graphics settings, HDR controls, save backups and diagnostics."}</p>
           </div>
-        </article>` : ""}
-        <article class="media-layout">
-          <div class="trailer" data-trailer>
-            <strong aria-hidden="true">Larp-Purple</strong>
-            <div class="transport">
-              <button type="button" class="button" data-trailer-play data-play="${tr ? "Oynat" : "Play"}" data-pause="${tr ? "Duraklat" : "Pause"}" hidden>
-                <md-ripple></md-ripple>${icon("M8 5l12 7-12 7z")} <span>${tr ? "Tanıtımı başlat" : "Start intro"}</span>
-              </button>
-              <input type="range" min="0" max="1000" value="0" aria-label="${tr ? "Zaman çizelgesi" : "Timeline"}" hidden>
-            </div>
-          </div>
-          <div class="media-copy">
-            <h3>${tr ? "Larp-Purple tanıtımı" : "Larp-Purple intro"}</h3>
-            <p class="muted">${tr ? "Etkileşimli 3B animasyon · 0:09" : "Interactive 3D animation · 0:09"}</p>
-            <p role="status" data-fallback hidden>${introGif ? `<a class="text-link" href="${escape(introGif)}">${tr ? "Tanıtımı GIF olarak izle" : "Watch the intro as a GIF"} ${arrow}</a>` : (tr ? "Bu tarayıcıda 3B animasyon başlatılamadı." : "This browser couldn’t start the 3D animation.")}</p>
-          </div>
-        </article>
-      </div>
+      </article>` : `<a class="text-link" href="#installation">${tr ? "Başlatıcıyı ve kurulum adımlarını görün" : "See the launcher and setup guide"}</a>`}
     </section>
 
     <section class="wrap history section" tabindex="0" id="releases">
@@ -236,7 +217,6 @@ await build({
   outdir: out, splitting: true, bundle: true, minify: true, format: "esm",
   legalComments: "linked"
 });
-await cp(new URL("./node_modules/three/LICENSE", import.meta.url), resolve(out, "three-license.txt"));
 const font = new URL("./node_modules/@fontsource-variable/manrope/", import.meta.url);
 for (const subset of ["latin", "latin-ext"]) {
   await cp(new URL(`files/manrope-${subset}-wght-normal.woff2`, font), resolve(out, `${subset}.woff2`));

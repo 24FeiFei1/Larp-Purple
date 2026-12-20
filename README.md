@@ -14,7 +14,7 @@ Set your graphics and HDR preferences, back up saves, and gather launch diagnost
 
 [![Larp-Purple launcher graphics, display and diagnostics tour](https://github.com/24FeiFei1/Larp-Purple/releases/download/v0.7.1/launcher-tour-poster.png)](https://github.com/24FeiFei1/Larp-Purple/releases/download/v0.7.1/launcher-tour.gif)
 
-[Launcher tour](https://github.com/24FeiFei1/Larp-Purple/releases/download/v0.7.1/launcher-tour.gif) · [3D intro GIF](https://github.com/24FeiFei1/Larp-Purple/releases/download/v0.7.1/larp-purple-intro.gif) · [Measured hotfix2 comparison](BENCHMARKS.md#comparison-with-hotfix2)
+[Launcher tour](https://github.com/24FeiFei1/Larp-Purple/releases/download/v0.7.1/launcher-tour.gif) · [Measured hotfix2 comparison](BENCHMARKS.md#comparison-with-hotfix2)
 
 [Explore the interactive Larp-Purple intro](https://24feifei1.github.io/Larp-Purple/#media) · [Benchmarks](BENCHMARKS.md)
 
