@@ -56,7 +56,7 @@ pub fn profile_dir() -> Result<PathBuf> {
         "HOME"
     })
     .context("missing user profile")?;
-    Ok(PathBuf::from(root).join("LarpLauncher/nv-profile"))
+    Ok(PathBuf::from(root).join("Larp-Purple/nv-profile"))
 }
 impl Record {
     fn path(&self, dir: &Path) -> PathBuf {
@@ -74,7 +74,7 @@ impl Record {
         value: Option<u32>,
     ) -> Result<Self> {
         ensure!(
-            matches!(leaf, "larp.exe" | "larp-znver5.exe" | "larp-alderlake.exe")
+            matches!(leaf, "larp.exe" | "larp-znver3.exe" | "larp-znver5.exe" | "larp-alderlake.exe")
                 && !adapter.is_empty()
                 && matches!(target, None | Some(1024 | 2048))
         );
@@ -248,6 +248,7 @@ fn take_tool(
         tool,
         match leaf {
             "larp.exe" => "",
+            "larp-znver3.exe" => " --exe larp-znver3.exe",
             "larp-znver5.exe" => " --exe larp-znver5.exe",
             "larp-alderlake.exe" => " --exe larp-alderlake.exe",
             _ => bail!("unknown profile"),

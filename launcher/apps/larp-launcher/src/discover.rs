@@ -1263,10 +1263,55 @@ pub fn zen() -> bool {
     false
 }
 
+// Use the tuned binary only for the opt-in preset or an explicit override.
+// Zen 3 needs additional features beyond the launcher's x86-64-v3 floor.
+#[cfg(target_arch = "x86_64")]
+fn supports_zen3() -> bool {
+    use std::arch::{is_x86_feature_detected as has, x86_64::__cpuid};
+    let id = __cpuid(0);
+    let vendor = [id.ebx.to_le_bytes(), id.edx.to_le_bytes(), id.ecx.to_le_bytes()].concat();
+    let sig = __cpuid(1).eax;
+    vendor == b"AuthenticAMD"
+        && (sig >> 8) & 15 == 15
+        && (sig >> 20) & 255 == 10 // Family 19h
+        && has!("avx2") && has!("fma") && has!("bmi1") && has!("bmi2")
+        && has!("sse4a") && has!("sha") && has!("adx") && has!("aes")
+        && has!("vaes") && has!("vpclmulqdq") && has!("rdseed") && has!("rdrand")
+        && has!("lzcnt") && has!("f16c") && has!("movbe")
+}
+
+#[cfg(not(target_arch = "x86_64"))]
+fn supports_zen3() -> bool {
+    false
+}
+
+fn use_zen3(preset: bool, requested: Option<&str>, force_v3: bool, supported: bool) -> bool {
+    !force_v3 && supported && requested.map_or(preset, |v| v.trim().eq_ignore_ascii_case("znver3"))
+}
+
+#[test]
+fn purple_respects_cpu_support_and_explicit_fallback() {
+    assert!(use_zen3(true, None, false, true));
+    assert!(!use_zen3(false, None, false, true));
+    assert!(!use_zen3(true, Some("x86-64-v3"), false, true));
+    assert!(!use_zen3(true, Some("znver3"), true, true));
+    assert!(!use_zen3(true, Some("znver3"), false, false));
+}
+
 pub fn select_cpu_binary(root: &Path, force_v3: bool) -> (PathBuf, &'static str, &'static str) {
     let has_znver5 = root.join("bin/larp-znver5.exe").is_file();
     let has_alderlake = root.join("bin/larp-alderlake.exe").is_file();
     let ovr = cpu_variant_override(root);
+    if root.join("bin/larp-znver3.exe").is_file()
+        && use_zen3(
+            store::load_lmb(root).is_ok_and(|cfg| cfg.meta.profile == "purple-60"),
+            ovr.as_deref(),
+            force_v3,
+            supports_zen3(),
+        )
+    {
+        return (root.join("bin/larp-znver3.exe"), "larp-znver3.exe", "znver3");
+    }
     let probed = if force_v3 || ovr.is_some() || (!has_znver5 && !has_alderlake) {
         None
     } else {
@@ -1352,6 +1397,7 @@ pub(crate) fn verify_for_launch_with_options(root: &Path, force_v3: bool) -> Res
             "launcher-manifest.json",
             "bin/version.json",
             "bin/larp.exe",
+            "bin/larp-znver3.exe",
             "bin/larp-znver5.exe",
             "bin/larp-alderlake.exe",
             "lmb.toml",

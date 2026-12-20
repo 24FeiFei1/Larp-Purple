@@ -48,8 +48,7 @@ fn pixel(a: &AppState, x: f32, y: f32) -> [u8; 4] {
 
 fn tab_active(a: &AppState, i: usize) -> bool {
     let r = paint::tab_rects(0., 0.)[i];
-    let [red, green, _, _] = pixel(a, r.x + 8., r.y + r.h * 0.5);
-    green > 200 && red < 160
+    pixel(a, r.x + 8., r.y + r.h * 0.5) == [0xc6, 0xaf, 0xff, 0xff]
 }
 
 struct Fake {
@@ -472,7 +471,7 @@ fn same_cache_epoch_or_shader_hash_keeps_the_cache_and_says_so_once() -> Result<
         .local_app_data
         .as_ref()
         .unwrap()
-        .join("larp-more-better/cache-v07");
+        .join("Larp-Purple/cache-v07");
     ship(&mut a, "v0.7.0", Some("v070-a"), Some(HASH_A));
     assert!(notices(&a).is_empty() && a.writable() && !a.external);
     let meta = saved(&a)?.meta;
@@ -543,7 +542,7 @@ fn memory_and_prewarm_rows_persist_all_engine_choices() -> Result<()> {
 fn new_cache_epoch_rotates_the_default_cache_and_offers_one_click_cleanup() -> Result<()> {
     let d = tempfile::tempdir()?;
     let mut a = app(d.path())?;
-    let managed = a.local_app_data.as_ref().unwrap().join("larp-more-better");
+    let managed = a.local_app_data.as_ref().unwrap().join("Larp-Purple");
     let old = managed.join("cache-v07");
     let fresh = managed.join("cache-v070-b");
     ship(&mut a, "v0.7.0", Some("v070-a"), Some(HASH_A));
@@ -630,7 +629,7 @@ fn new_cache_epoch_never_moves_a_custom_cache_folder() -> Result<()> {
         a.local_app_data
             .as_ref()
             .unwrap()
-            .join("larp-more-better/cache-v070-b")
+            .join("Larp-Purple/cache-v070-b")
     );
     Ok(())
 }
@@ -851,7 +850,8 @@ fn recomplauncher_suppresses_the_startup_update_check() -> Result<()> {
         let job = a.update_job.take().context("update check did not start")?;
         assert!(job.join().unwrap().is_err());
     }
-    assert_eq!(calls.load(Ordering::SeqCst), 4);
+    // One project endpoint per check, with no fallback to upstream builds.
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
     Ok(())
 }
 

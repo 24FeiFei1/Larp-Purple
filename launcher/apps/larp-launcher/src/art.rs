@@ -189,7 +189,7 @@ fn local_first() {
 /// Ordered artwork search directories:
 /// 1. `<root>/artwork`
 /// 2. `<game_dir>/artwork` and `<game_dir>/Artwork`
-/// 3. `%LOCALAPPDATA%/LarpLauncher/art` (or caller-provided state art dir)
+/// 3. `%LOCALAPPDATA%/Larp-Purple/art` (or caller-provided state art dir)
 pub fn search_dirs(
     root: &Path,
     game_dir: Option<&Path>,

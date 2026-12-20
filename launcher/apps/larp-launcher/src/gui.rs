@@ -36,12 +36,13 @@ pub(crate) use launching::GameProcess;
 use launching::{Fix, Launch, Outcome};
 use rows::{Kind, ROWS, Section};
 
-pub(crate) const PRESETS: [(&str, &str, &str); 5] = [
+pub(crate) const PRESETS: [(&str, &str, &str); 6] = [
     ("low-end", "Low-End PC", "30 fps cap"),
     ("series-s", "Series S", "Balanced · 2× frame gen"),
     ("series-x", "Series X", "Quality · 2× frame gen"),
     ("ps5-pro", "PS5 Pro", "Balanced RR · 2× frame gen"),
     ("high-end", "High-End PC", "RR + 2× frame gen"),
+    ("purple-60", "Series X · 60 target", "RTX 4060 / Zen 3 · FG off"),
 ];
 const TABS: [&str; 5] = [
     "Home",
@@ -122,7 +123,7 @@ const HDR_DETAIL: [&str; 5] = [
     "hdr_paper_white",
     "hdr_brightness",
 ];
-const RELEASES: &str = "https://github.com/larp-more-better/larp-more-better/releases";
+const RELEASES: &str = "https://github.com/24FeiFei1/Larp-Purple/releases";
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) enum Page {
@@ -686,7 +687,7 @@ impl AppState {
             updater::check_for_updates(
                 &version,
                 updater::DEFAULT_RELEASE_API,
-                Some(updater::DEFAULT_FALLBACK_RELEASE_API),
+                None,
                 &*http,
             )
         }) {
@@ -1566,7 +1567,7 @@ impl AppState {
                     self.toast("Stopping the game…".into(), None);
                 }
             }
-            PRESET..=14 => self.preset((id - PRESET) as usize)?,
+            PRESET..=15 => self.preset((id - PRESET) as usize)?,
             ADV_TOGGLE => {
                 self.advanced = !self.advanced;
                 self.focus = ADV_TOGGLE;

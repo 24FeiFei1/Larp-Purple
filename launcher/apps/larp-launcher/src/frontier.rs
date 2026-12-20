@@ -1184,18 +1184,20 @@ fn managed_cache_dir(root: &Path, cfg: &LmbConfig, local_app_data: Option<&Path>
     if valid_cache_epoch(slot) {
         let name = format!("cache-{slot}");
         return match local_app_data.filter(|p| p.is_absolute()) {
-            Some(local) => local.join("larp-more-better").join(name),
+            Some(local) => local.join("Larp-Purple").join(name),
             None => root.join(name),
         };
     }
     if let Some(local) = local_app_data.filter(|p| p.is_absolute()) {
-        let v07 = local.join("larp-more-better/cache-v07");
+        let v07 = local.join("Larp-Purple/cache-v07");
         if v06::has_pack(&v07, true) {
             return v07;
         }
         // Automatic discovery/reuse of populated v06 cache packs when v07 is not yet populated
         for legacy_dir in [
+            local.join("larp-more-better/cache-v07"),
             local.join("larp-more-better/cache-v06"),
+            local.join("Larp-Purple/cache-v06"),
             local.join("larp-epoch3-frontier/cache-v06"),
             root.join("cache-v07"),
             root.join("cache-v06"),
@@ -1279,7 +1281,7 @@ fn cleanable_cache(root: &Path, local_app_data: Option<&Path>, dir: &Path) -> bo
         });
     let managed = local_app_data
         .filter(|p| p.is_absolute())
-        .map(|local| local.join("larp-more-better"));
+        .map(|local| local.join("Larp-Purple"));
     named
         && dir
             .parent()
@@ -1598,6 +1600,15 @@ pub fn v07_env(root: &Path, cfg: &LmbConfig, host: &Host) -> Result<(Map<String>
                 out.insert("LARP_FRAME_RATE".into(), cap.to_string());
             }
         }
+    }
+
+    // Bound concurrent PSO builds on a 16 GiB host. Never reduce texture levels.
+    if cfg.meta.profile == "purple-60"
+        && !["LARP_PRELOAD_THREADS", "LARP_PIPELINE_WORKERS", "LARP_PRELOAD_CPU"]
+            .iter()
+            .any(|key| host.inherited.contains_key(*key) || cfg.overrides.contains_key(*key))
+    {
+        out.insert("LARP_PRELOAD_THREADS".into(), "4".into());
     }
 
     // Apply explicit [overrides] last (locking env vars; empty value unsets).
@@ -2107,6 +2118,22 @@ mod tests {
     }
 
     #[test]
+    fn purple_worker_limit_is_scoped_and_overridable() -> Result<()> {
+        let d = tempfile::tempdir()?;
+        let host = Host::default();
+        let mut cfg = LmbConfig::default();
+        let key = "LARP_PRELOAD_THREADS";
+        cfg.apply_profile("purple-60")?;
+        assert_eq!(v07_env(d.path(), &cfg, &host)?.0[key], "4");
+        cfg.overrides.insert(key.into(), "2".into());
+        assert_eq!(v07_env(d.path(), &cfg, &host)?.0[key], "2");
+        cfg.overrides.clear();
+        cfg.apply_profile("series-x")?;
+        assert!(!v07_env(d.path(), &cfg, &host)?.0.contains_key(key));
+        Ok(())
+    }
+
+    #[test]
     fn v07_env_keeps_game_data_beside_the_launcher_unless_overridden() -> Result<()> {
         let d = tempfile::tempdir()?;
         let root = d.path();
@@ -2282,9 +2309,9 @@ mod tests {
         let local = root.join("LocalAppData");
         let cfg = LmbConfig::default();
 
-        // Default points to larp-more-better/cache-v07
+        // Default points to Larp-Purple/cache-v07
         let def = resolved_cache_dir(root, &cfg, Some(&local));
-        assert_eq!(def, local.join("larp-more-better/cache-v07"));
+        assert_eq!(def, local.join("Larp-Purple/cache-v07"));
 
         // If v06 pack exists and v07 doesn't, automatically discovers & reuses v06
         let v06_pack = local.join("larp-epoch3-frontier/cache-v06");
@@ -2386,7 +2413,7 @@ mod tests {
         let d = tempfile::tempdir()?;
         let root = d.path();
         let local = root.join("LocalAppData");
-        let managed = local.join("larp-more-better");
+        let managed = local.join("Larp-Purple");
         let v07 = managed.join("cache-v07");
         fs::create_dir_all(&v07)?;
         fs::write(v07.join("pack.data"), b"cached")?;

@@ -7,9 +7,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 pub const DEFAULT_RELEASE_API: &str =
-    "https://git.gtahub.st/api/v1/repos/larp-more-better/larp-more-better/releases/latest";
-pub const DEFAULT_FALLBACK_RELEASE_API: &str =
-    "https://api.github.com/repos/larp-more-better/larp-more-better/releases/latest";
+    "https://api.github.com/repos/24FeiFei1/Larp-Purple/releases/latest";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReleaseInfo {

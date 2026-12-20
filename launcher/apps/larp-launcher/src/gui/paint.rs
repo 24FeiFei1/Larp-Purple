@@ -7,7 +7,7 @@ use larp_launcher::preflight::HealthSeverity;
 
 const WHITE: Rgba = Rgba::hex(0xfffaff);
 const SUB: Rgba = Rgba::hex(0xc9c6dc);
-const CYAN: Rgba = Rgba::hex(0x67f4ed);
+const LILAC: Rgba = Rgba::hex(0xc6afff);
 const PINK: Rgba = Rgba::hex(0xff94b8);
 const AMBER: Rgba = Rgba::hex(0xffc573);
 const BASE: Rgba = Rgba::hex(0x100e20);
@@ -16,9 +16,9 @@ const LINE: Rgba = Rgba::hex(0x4a415f);
 const DARK: Rgba = Rgba::hex(0x14090c);
 const ALERT: Rgba = Rgba::hex(0x482239);
 const GRAD: [Rgba; 3] = [
-    Rgba::hex(0xffc573),
-    Rgba::hex(0xff9184),
-    Rgba::hex(0xff75b6),
+    Rgba::hex(0xdcc1ff),
+    Rgba::hex(0xb69bff),
+    Rgba::hex(0x9670ff),
 ];
 pub(crate) const LIST_TOP: f32 = 176.;
 pub(crate) const LIST_BOTTOM: f32 = 760.;
@@ -200,10 +200,10 @@ impl AppState {
         });
         p.border(
             Rect::new(x, y, w, h).inset(-3., -3.),
-            CYAN,
+            LILAC,
             2.,
             14.,
-            Some((CYAN.alpha(0.22), 6.)),
+            Some((LILAC.alpha(0.22), 6.)),
         );
     }
     fn button(&mut self, p: &mut Painter, id: u32, r: Rect, s: &str, active: bool) {
@@ -214,7 +214,7 @@ impl AppState {
             p.rect(
                 r,
                 if active {
-                    CYAN
+                    LILAC
                 } else if self.highlighted(id) {
                     Rgba::hex(0x36314c)
                 } else {
@@ -250,7 +250,7 @@ impl AppState {
     fn toggle(&mut self, p: &mut Painter, id: u32, x: f32, y: f32, on: bool) {
         let t = if on { 24. } else { 0. };
         let dx = self.spring(1000 + id, t, t, SPRING_TOGGLE);
-        let (track, knob) = if on { (CYAN, BASE) } else { (LINE, WHITE) };
+        let (track, knob) = if on { (LILAC, BASE) } else { (LINE, WHITE) };
         p.rect(Rect::new(x, y, 54., 30.), track, 15.);
         p.rect(Rect::new(x + 4. + dx, y + 4., 22., 22.), knob, 11.)
     }
@@ -262,14 +262,15 @@ impl AppState {
         let selected = self.selected();
         let recommended = self.recommended();
         for (i, (_, name, subtitle)) in PRESETS.iter().enumerate() {
-            let r = Rect::new(x + i as f32 * 240., y, 226., 110.);
+            let step = 1200. / PRESETS.len() as f32;
+            let r = Rect::new(x + i as f32 * step, y, step - 12., 110.);
             let on = selected == Some(i);
             let rec = recommended == i;
             p.rect(r, if on { Rgba::hex(0x14353e) } else { PANEL }, 16.);
             p.border(
                 r,
                 if on {
-                    CYAN
+                    LILAC
                 } else if rec {
                     AMBER.alpha(0.7)
                 } else {
@@ -283,14 +284,14 @@ impl AppState {
                 label(p, "RECOMMENDED", r.x + 17., y + 26., 12., AMBER);
             }
             if on {
-                p.rect(Rect::new(r.right() - 28., y + 15., 11., 11.), CYAN, 6.);
+                p.rect(Rect::new(r.right() - 28., y + 15., 11., 11.), LILAC, 6.);
             }
-            label(p, name, r.x + 17., y + 59., 20., WHITE);
+            label(p, name, r.x + 14., y + 59., 16., WHITE);
             let mut token = ty(16.5);
             while token.size > 12. && p.measure(subtitle, token, false) > r.w - 26. {
                 token.size -= 0.5;
             }
-            p.text(subtitle, r.x + 17., y + 88., token, SUB, false);
+            p.text(subtitle, r.x + 14., y + 88., token, SUB, false);
             if enabled {
                 p.hit(PRESET + i as u32, Part::Button, r);
                 self.mark(p, PRESET + i as u32, r);
@@ -402,8 +403,8 @@ impl AppState {
         );
         let badge = Rect::new(x + 47., y + 25., 46., 30.);
         p.gradient(badge, GRAD, 45., 8.);
-        p.text_center("LMB", badge.x + badge.w * 0.5, y + 47., ty(14.), DARK);
-        label(p, "LAUNCHER", badge.right() + 11., y + 48., 22., WHITE);
+        p.text_center("LP", badge.x + badge.w * 0.5, y + 47., ty(14.), DARK);
+        label(p, "Larp-Purple", badge.right() + 11., y + 48., 20., WHITE);
         if matches!(self.page, Page::Launching | Page::Crash) {
             return;
         }
@@ -445,7 +446,7 @@ impl AppState {
             if b.alert {
                 PINK.alpha(0.5)
             } else {
-                CYAN.alpha(0.4)
+                LILAC.alpha(0.4)
             },
             1.,
             10.,
@@ -475,6 +476,9 @@ impl AppState {
     }
     pub(crate) fn subtitle(&self) -> String {
         let name = match self.selected() {
+            Some(i) if PRESETS[i].0 == "purple-60" => {
+                "Series X — Optimized 60 FPS (RTX 4060 / Zen 3) · target".into()
+            }
             Some(i) => PRESETS[i].1.to_string(),
             None => "Custom settings".to_string(),
         };
@@ -487,7 +491,7 @@ impl AppState {
     }
     fn home(&mut self, p: &mut Painter, x: f32, y: f32) {
         if !self.logo_art {
-            label(p, "Larp More Better", x + 48., y + 210., 46., WHITE);
+            label(p, "Larp-Purple", x + 48., y + 210., 46., WHITE);
             label(p, "Launcher", x + 48., y + 274., 57., PINK);
         }
         self.button(p, PLAY, Rect::new(x + 48., y + 318., 304., 72.), "PLAY", false);
@@ -571,7 +575,7 @@ impl AppState {
             .filter(|c| c.severity != HealthSeverity::Ok)
             .count();
         let (pill, color) = match issues {
-            0 => ("All good".to_string(), CYAN),
+            0 => ("All good".to_string(), LILAC),
             1 => ("1 issue".to_string(), AMBER),
             n => (format!("{n} issues"), AMBER),
         };
@@ -584,7 +588,7 @@ impl AppState {
             let dot = match c.severity {
                 HealthSeverity::Critical => PINK,
                 HealthSeverity::Warning => AMBER,
-                HealthSeverity::Ok => CYAN,
+                HealthSeverity::Ok => LILAC,
             };
             p.rect(Rect::new(r.x + 20., top + 12., 10., 10.), dot, 5.);
             let fix = match (c.id.as_str(), c.severity) {
@@ -642,11 +646,11 @@ impl AppState {
     }
     fn setup(&mut self, p: &mut Painter, x: f32, y: f32, n: u8) {
         let left = x + 96.;
-        label(p, "LARP MORE BETTER · SETUP", left, y + 113., 17., PINK);
+        label(p, "LARP-PURPLE · SETUP", left, y + 113., 17., PINK);
         for i in 0..3 {
             p.rect(
                 Rect::new(left + i as f32 * 83., y + 145., 73., 5.),
-                if i < n { CYAN } else { LINE },
+                if i < n { LILAC } else { LINE },
                 3.,
             );
         }
@@ -677,7 +681,7 @@ impl AppState {
                     p.rect(r, if on { Rgba::hex(0x14353e) } else { PANEL }, 14.);
                     p.border(
                         r,
-                        if on { CYAN } else { LINE },
+                        if on { LILAC } else { LINE },
                         if on { 2. } else { 1. },
                         14.,
                         None,
@@ -718,7 +722,7 @@ impl AppState {
                 );
                 if let Some(dir) = current.filter(|c| !titles.contains(c)) {
                     let t = fit(p, &format!("Selected · {}", dir.display()), 820., 15.);
-                    label(p, &t, left + 260., by + 32., 15., CYAN);
+                    label(p, &t, left + 260., by + 32., 15., LILAC);
                 }
                 self.button(
                     p,
@@ -972,7 +976,7 @@ impl AppState {
                 let f = ((v - min) as f32 / (max - min).max(1) as f32).clamp(0., 1.);
                 p.hit(id, Part::Row, r);
                 p.rect(track, LINE, 3.);
-                p.rect(Rect::new(track.x, track.y, track.w * f, 6.), CYAN, 3.);
+                p.rect(Rect::new(track.x, track.y, track.w * f, 6.), LILAC, 3.);
                 p.rect(
                     Rect::new(track.x + track.w * f - 9., r.y + 21., 18., 18.),
                     WHITE,
@@ -1000,7 +1004,7 @@ impl AppState {
                 p.rect(field, BASE, 8.);
                 p.border(
                     field,
-                    if typing.is_some() { CYAN } else { LINE },
+                    if typing.is_some() { LILAC } else { LINE },
                     1.,
                     8.,
                     None,
@@ -1026,7 +1030,7 @@ impl AppState {
                     r.right() - 173.,
                     r.y + 37.,
                     ty(16.),
-                    if typing.is_some() { CYAN } else { WHITE },
+                    if typing.is_some() { LILAC } else { WHITE },
                 );
                 p.hit(id, Part::StepLeft, left);
                 p.hit(id, Part::StepRight, right);
@@ -1080,7 +1084,7 @@ impl AppState {
             let color = match guard.severity {
                 frontier::GuardrailSeverity::Conflict => PINK,
                 frontier::GuardrailSeverity::Warning => AMBER,
-                frontier::GuardrailSeverity::Info => CYAN,
+                frontier::GuardrailSeverity::Info => LILAC,
             };
             let width = SIDE_W - 32.;
             let title_type = TypeToken {
@@ -1404,7 +1408,7 @@ impl AppState {
                 r.x + 18.,
                 r.y + 26.,
                 15.,
-                CYAN,
+                LILAC,
             );
             let summary = if snap.summary.is_empty() {
                 "Settings saved"
@@ -1449,13 +1453,13 @@ impl AppState {
             ),
             None => ("Finishing".into(), Some(1.), String::new()),
         };
-        label(p, &phase, r.x + 40., r.y + 118., 19., CYAN);
+        label(p, &phase, r.x + 40., r.y + 118., 19., LILAC);
         let bar = Rect::new(r.x + 40., r.y + 150., r.w - 80., 12.);
         p.rect(bar, LINE, 6.);
         match fraction {
             Some(f) => p.rect(
                 Rect::new(bar.x, bar.y, (bar.w * f).max(12.), 12.),
-                CYAN,
+                LILAC,
                 6.,
             ),
             None => {
@@ -1466,7 +1470,7 @@ impl AppState {
                     (self.now() * 0.6).fract() as f32
                 };
                 let w = bar.w * 0.25;
-                p.rect(Rect::new(bar.x + (bar.w - w) * t, bar.y, w, 12.), CYAN, 6.);
+                p.rect(Rect::new(bar.x + (bar.w - w) * t, bar.y, w, 12.), LILAC, 6.);
             }
         }
         if let Some(f) = fraction {

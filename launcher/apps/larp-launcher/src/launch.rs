@@ -67,7 +67,7 @@ pub fn ensure_idle(root: &Path) -> Result<()> {
         let n = p.name().to_string_lossy().to_ascii_lowercase();
         if matches!(
             n.as_str(),
-            "larp.exe" | "larp-znver5.exe" | "larp-alderlake.exe" | "larp"
+            "larp.exe" | "larp-znver3.exe" | "larp-znver5.exe" | "larp-alderlake.exe" | "larp"
         ) {
             // The read-only profile/cpu-variant queries use the same executable as the game.
             if p.cmd()
@@ -450,6 +450,10 @@ fn prepare(
             }
         }
 
+        // A CLI preset can change CPU selection after the initial verification.
+        if profile.is_some() {
+            r = discover::verify_for_launch_with_options(root, force_v3)?;
+        }
         let hw = hardware()?;
         let runtime_exes = preflight::runtime_exe_paths(root);
         let _ = preflight::ensure_gpu_preference(&runtime_exes);

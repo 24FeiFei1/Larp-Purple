@@ -6,8 +6,8 @@ use std::{
 
 const MANIFEST_XML: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0" xmlns:asmv3="urn:schemas-microsoft-com:asm.v3">
-  <assemblyIdentity version="0.7.0.0" processorArchitecture="amd64" name="LarpMoreBetter.LmbLauncher" type="win32"/>
-  <description>LMB Launcher</description>
+  <assemblyIdentity version="0.7.0.0" processorArchitecture="amd64" name="LarpPurple.Launcher" type="win32"/>
+  <description>Larp-Purple Launcher</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
       <requestedPrivileges>
@@ -40,12 +40,12 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "CompanyName", "Larp More Better\0"
-      VALUE "FileDescription", "LMB Launcher\0"
+      VALUE "CompanyName", "Larp-Purple\0"
+      VALUE "FileDescription", "Larp-Purple Launcher\0"
       VALUE "FileVersion", "0.7.0.0\0"
       VALUE "InternalName", "larp-launcher\0"
       VALUE "OriginalFilename", "larp-launcher.exe\0"
-      VALUE "ProductName", "Larp More Better\0"
+      VALUE "ProductName", "Larp-Purple\0"
       VALUE "ProductVersion", "0.7.0\0"
     END
   END
@@ -56,7 +56,7 @@ BEGIN
 END
 "#;
 
-/// Generate a valid 32x32 32-bit BGRA Windows `.ico` with LMB dusk gradient branding.
+/// Generate a valid 32x32 32-bit BGRA Windows `.ico` with Larp-Purple gradient branding.
 fn generate_ico() -> Vec<u8> {
     const W: u32 = 32;
     const H: u32 = 32;
@@ -74,7 +74,7 @@ fn generate_ico() -> Vec<u8> {
     dib.extend_from_slice(&0u32.to_le_bytes());
     dib.extend_from_slice(&0u32.to_le_bytes());
 
-    // Bottom-up 32x32 BGRA pixels with rounded corners and cyan-to-magenta dusk gradient
+    // Bottom-up 32x32 BGRA pixels with rounded corners and lilac-to-violet gradient
     for row in (0..H).rev() {
         let ny = row as f32 / (H - 1) as f32;
         for col in 0..W {
@@ -92,9 +92,9 @@ fn generate_ico() -> Vec<u8> {
                 0u8
             };
             let t = (nx * 0.65 + ny * 0.35).clamp(0.0, 1.0);
-            let mut r = (245.0 * (1.0 - t) + 56.0 * t) as u8;
-            let mut g = (78.0 * (1.0 - t) + 216.0 * t) as u8;
-            let mut b = (162.0 * (1.0 - t) + 245.0 * t) as u8;
+            let mut r = (220.0 * (1.0 - t) + 139.0 * t) as u8;
+            let mut g = (193.0 * (1.0 - t) + 92.0 * t) as u8;
+            let mut b = (255.0 * (1.0 - t) + 246.0 * t) as u8;
             // Subtle dark inner badge border & play chevron
             let in_play = nx >= 0.36
                 && nx <= 0.72
@@ -164,6 +164,7 @@ fn compile_rc(out_dir: &Path, rc_path: &Path, res_path: &Path) -> Option<PathBuf
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-env-changed=LARP_PURPLE_REQUIRE_RC");
     // Nothing in the parked supervisor may eagerly import the GUI graphics stack.
     if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
         println!("cargo:rustc-link-arg=delayimp.lib");
@@ -179,7 +180,10 @@ fn main() {
             let _ = fs::write(&ico_path, generate_ico());
             let _ = fs::write(&rc_path, RC_SOURCE);
             if let Some(res) = compile_rc(&out_dir, &rc_path, &res_path) {
+                println!("cargo:rustc-link-arg=/MANIFEST:NO");
                 println!("cargo:rustc-link-arg={}", res.display());
+            } else if env::var_os("LARP_PURPLE_REQUIRE_RC").is_some() {
+                panic!("The Windows SDK resource compiler could not build the launcher resources");
             }
         }
     }

@@ -154,6 +154,10 @@ fn smoke(source: &Path, out: &Path) -> Result<String> {
     ensure!(a.page == Page::Home && a.cfg.meta.setup_done);
     draw(&mut a, "02_home")?;
     ensure!(a.input(Input::Key(13))? == Action::Play);
+    click(&mut a, PRESET + 5)?;
+    let purple = store::load_lmb(root)?;
+    ensure!(purple.meta.profile == "purple-60" && purple.graphics.frame_generation == "off");
+    draw(&mut a, "02_purple")?;
     click(&mut a, PRESET + 4)?;
     ensure!(store::load_lmb(root)?.graphics.frame_generation == "2x");
     draw(&mut a, "")?;
@@ -243,7 +247,7 @@ fn smoke(source: &Path, out: &Path) -> Result<String> {
     #[cfg(not(windows))]
     let renderer = "soft";
     let result = format!(
-        "PASS renderer={renderer} release={} verified_dropin={dropin} art={} logo={} frames={} presets=high-end,ps5-pro warp=fixed custom_cap=165 VDF={} slots=5 ZIP={} entries={} crash=0x887A0005 renderer_contracts=ok",
+        "PASS renderer={renderer} release={} verified_dropin={dropin} art={} logo={} frames={} presets=purple-60,high-end,ps5-pro warp=fixed custom_cap=165 VDF={} slots=5 ZIP={} entries={} crash=0x887A0005 renderer_contracts=ok",
         a.version,
         a.custom_art,
         a.logo_art,
@@ -374,7 +378,7 @@ fn smoke_exercises_all_destinations() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let out = dir.path().join("frames");
     run(dir.path(), &out)?;
-    ensure!(fs::read_dir(&out)?.count() == 11);
+    ensure!(fs::read_dir(&out)?.count() == 12);
     Ok(())
 }
 #[test]
