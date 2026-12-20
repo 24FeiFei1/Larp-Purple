@@ -6,16 +6,24 @@ Get the newest Windows ZIP from [Larp-Purple Releases](https://github.com/24FeiF
 
 Back up your saves. To verify the ZIP, run `Get-FileHash -Algorithm SHA256 "C:\path\to\your-download.zip"` in PowerShell and compare the result with the release’s `SHA256SUMS.txt`.
 
-- **Standalone ZIP (`-windows-x64-standalone.zip`)**. Extract it into an empty folder. If Windows reports a missing Visual C++ runtime file, install the [Microsoft Visual C++ Redistributable (x64)](https://aka.ms/vc14/vc_redist.x64.exe).
+- **Standalone ZIP (`-windows-x64-standalone.zip`)**. Extract the entire archive into an empty folder. Run **`Setup.cmd`** once while online. Wait for “Ready” before opening the launcher. If Windows reports a missing Visual C++ runtime file, install the [Microsoft Visual C++ Redistributable (x64)](https://aka.ms/vc14/vc_redist.x64.exe).
 - **Overlay ZIP (`-windows-x64.zip`)**. Follow the [archived setup instructions](#older-releases) for the matching 0.7.0-hotfix2 base.
 
 Open `larp-launcher.exe`, choose the folder containing your game’s executable or `MicrosoftGame.config`, and click **Play**. For the first standalone launch, use the game’s own upscaler and leave Frame Generation off.
 
 The package’s `BUILD.json` records its source and build settings. Its internal `SHA256SUMS.txt` lists hashes for the packaged files. [System requirements and known issues](../COMPATIBILITY.md) · [Build from source](../BUILDING.md).
 
+## What Setup.cmd does
+
+[Setup.cmd](../tools/Setup.cmd) downloads [Microsoft Direct3D 12 1.620.2](https://www.nuget.org/packages/Microsoft.Direct3D.D3D12/1.620.2) from NuGet (about 34 MB). It checks the package and DLL against their expected SHA-256 values and verifies the DLL's digital signature. The runtime and license stay in `bin\D3D12` inside this installation. No administrator access or reboot is required.
+
+Running setup again verifies the existing DLL. If verification fails, the script leaves that file alone. Extract a verified release into a new folder and retry. Keep your saves backed up.
+
+The first launch can take longer while the graphics driver prepares pipelines. Keep **Fast** prewarm enabled and reuse the same installation folder on subsequent launches.
+
 ## Roll back
 
-Close the preview and start your previous installation. Keep preview saves separate until you’ve checked that they load and decided which progress to keep.
+Close Larp-Purple and start your previous installation. Keep saves separate until you’ve checked that they load and decided which progress to keep.
 
 ## Older releases
 
