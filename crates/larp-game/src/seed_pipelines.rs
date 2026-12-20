@@ -1,18 +1,22 @@
-//! Keys of the graphics pipelines draws asked for in earlier runs of a
-//! build, shipped so a first run keeps and warms them before its own cache
-//! lists them. Only `make::key_of` digests: no shader or state bytes.
+//! Pipeline keys observed in earlier runs of a build. A fresh run can
+//! prioritize them before its own cache has a record of their use.
+//! Only `make::key_of` digests: no shader or state bytes.
 
-/// The drawn and quad mask variant pipeline keys of one build, one
-/// 32-digit lowercase hex key per line.
+/// Graphics and startup compute pipeline keys for one build, one 32-digit
+/// lowercase hex key per line.
 #[derive(Debug, Clone, Copy)]
 pub struct SeedPipelines {
     pub drawn: &'static str,
     pub quads: &'static str,
+    pub startup_compute: &'static str,
 }
 
 pub(crate) const XBOX_SERIES_MASTER: SeedPipelines = SeedPipelines {
     drawn: include_str!("seed_pipelines/drawn-b99f876b74d4a77f.txt"),
     quads: include_str!("seed_pipelines/quad-b99f876b74d4a77f.txt"),
+    // Compute pipelines created before render phase initialization and
+    // dispatched between that call and the end of the first world frame.
+    startup_compute: include_str!("seed_pipelines/startup-compute-b99f876b74d4a77f.txt"),
 };
 
 #[cfg(test)]
@@ -32,7 +36,7 @@ mod tests {
     #[test]
     fn every_seed_line_is_one_sorted_unique_32_digit_lowercase_hex_key() {
         for build in KNOWN_BUILDS {
-            for list in [build.seed_pipelines.drawn, build.seed_pipelines.quads] {
+            for list in [build.seed_pipelines.drawn, build.seed_pipelines.quads, build.seed_pipelines.startup_compute] {
                 let keys = keys(list);
                 assert!(!keys.is_empty(), "{}", build.label);
                 assert!(keys.iter().all(|k| is_key(k)), "{}", build.label);

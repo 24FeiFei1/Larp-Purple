@@ -696,21 +696,27 @@ pub(crate) fn dispatched_compute() -> HashSet<String> {
         .map_or_else(HashSet::new, |bytes| drawn_index(&bytes).0)
 }
 
+/// Used by fast prewarm until this cache has observed its own compute work.
+pub(crate) fn startup_compute() -> HashSet<String> {
+    seeded(HashSet::new(), |seed| seed.startup_compute)
+}
+
 struct Seed {
     drawn: &'static str,
     quads: &'static str,
+    startup_compute: &'static str,
 }
 
 static SEED: std::sync::OnceLock<Seed> = std::sync::OnceLock::new();
 
-/// Adds the build's shipped drawn and quad mask variant keys, one per line,
-/// to those the cache lists, unless `LARP_SEED_PIPELINES=0`. Only the
-/// cache's own keys are written back.
-pub fn seed_pipelines(drawn: &'static str, quads: &'static str) {
-    if SEED.set(Seed { drawn, quads }).is_ok() {
+/// Supplies build-specific keys for startup scheduling. Only keys observed
+/// locally are written back to the cache.
+pub fn seed_pipelines(drawn: &'static str, quads: &'static str, startup_compute: &'static str) {
+    if SEED.set(Seed { drawn, quads, startup_compute }).is_ok() {
         tracing::info!(
             drawn = drawn.lines().count(),
             quads = quads.lines().count(),
+            startup_compute = startup_compute.lines().count(),
             on = seeding(),
             "pipelines: the build's seed of drawn pipelines (LARP_SEED_PIPELINES=0 to disable)"
         );

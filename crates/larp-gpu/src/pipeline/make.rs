@@ -1545,9 +1545,23 @@ fn dispatched_compute() -> &'static std::collections::HashSet<String> {
     static KEYS: OnceLock<std::collections::HashSet<String>> = OnceLock::new();
     KEYS.get_or_init(|| {
         let keys = super::created::dispatched_compute();
-        tracing::info!(dispatched = keys.len(), "pipelines: compute pipelines earlier runs dispatched");
-        keys
+        compute_keys_or_startup(keys, || {
+            let startup = super::created::startup_compute();
+            tracing::info!(startup = startup.len(), "pipelines: fast prewarm has no local compute history");
+            startup
+        })
     })
+}
+
+fn compute_keys_or_startup(
+    local: std::collections::HashSet<String>,
+    startup: impl FnOnce() -> std::collections::HashSet<String>,
+) -> std::collections::HashSet<String> {
+    if local.is_empty() {
+        startup()
+    } else {
+        local
+    }
 }
 
 fn essential(p: &Pending, drawn: &std::collections::HashSet<String>) -> bool {
@@ -4488,6 +4502,20 @@ mod tests {
         assert!(!drains_left_out(PrewarmTier::Off, || unreachable!("off never asks for the background drain")));
         assert!(drains_left_out(PrewarmTier::Essential, || true));
         assert!(!drains_left_out(PrewarmTier::Fast, || false));
+    }
+
+    #[test]
+    fn startup_compute_keys_are_used_only_before_local_history_exists() {
+        let startup = pending("compute", "startup");
+        let other = pending("compute", "other");
+        let cold = compute_keys_or_startup(Default::default(), || [startup.key.clone()].into());
+        assert!(fast_or_essential(&startup, true, &cold, &Default::default()));
+        assert!(!fast_or_essential(&other, true, &cold, &Default::default()));
+        let warm = compute_keys_or_startup([other.key.clone()].into(), || panic!("local history must win"));
+        assert!(warm.contains(&other.key));
+        assert!(!warm.contains(&startup.key));
+        let unknown = compute_keys_or_startup(Default::default(), Default::default);
+        assert!(fast_or_essential(&other, true, &unknown, &Default::default()));
     }
 
     #[test]
