@@ -10,6 +10,8 @@ Larp-Purple bağımsız ve açık kaynaklı bir projedir. [Kaynak projeler ve ka
 
 [![Kararlılık iş akışı](https://github.com/24FeiFei1/Larp-Purple/actions/workflows/stability.yml/badge.svg?branch=main)](https://github.com/24FeiFei1/Larp-Purple/actions/workflows/stability.yml)
 
+Larp-Purple, Windows başlatıcısını, grafik ayarlarını ve shader tanılamasını bir araya getiriyor. Donanım ve FPS sonuçları için [hotfix2 karşılaştırmasına](BENCHMARKS.md#comparison-with-hotfix2) bakın.
+
 ## Windows kurulumu
 
 En yeni Windows ZIP dosyasını [GitHub Releases](https://github.com/24FeiFei1/Larp-Purple/releases) sayfasından indirin. Oyun kayıtlarınızı yedekleyin ve ZIP dosyasının SHA-256 değerini sürümün `SHA256SUMS.txt` dosyasından doğrulayın.

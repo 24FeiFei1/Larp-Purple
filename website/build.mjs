@@ -21,11 +21,9 @@ const packageAsset = standalone || asset(latest, overlayFile);
 const download = packageAsset?.browser_download_url;
 const checksum = asset(latest, /^SHA256SUMS\.txt$/)?.browser_download_url;
 const redist = "https://aka.ms/vc14/vc_redist.x64.exe";
-const launcherImage = /^launcher-[\w-]+\.(?:png|webp)$/i;
+const launcherImage = /^launcher-verified-[\w-]+\.(?:png|webp)$/i;
 const galleryRelease = releases.find(release => release.assets.some(item => launcherImage.test(item.name)));
-const launcherImages = (galleryRelease?.assets ?? [])
-  .filter(item => launcherImage.test(item.name))
-  .sort((a, b) => a.name.localeCompare(b.name));
+const launcherImages = (galleryRelease?.assets ?? []).filter(item => launcherImage.test(item.name));
 const escape = value => String(value).replace(/[&<>"']/g, char =>
   ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[char]);
 
@@ -90,13 +88,12 @@ function page(lang) {
   </header>
   <main id="main">
     <section class="hero" aria-labelledby="title">
-      <img class="hero-image" src="${root}assets/nightfall.svg" fetchpriority="high" alt="" width="1600" height="950">
       <div class="wrap product">
         <div class="product-title">
           <h1 id="title">Larp<span>-Purple</span></h1>
           <p class="label">${t.platform} <span aria-hidden="true">/</span> ${t.openSource}</p>
         </div>
-        <div class="product-panel">
+        <div class="product-panel${launcherImages.length ? "" : " no-preview"}">
           ${launcherImages.length ? `<a class="featured-launcher" href="#launcher"><img src="${escape(launcherImages[0].browser_download_url)}" alt="${t.imageCaption}" width="1280" height="800"><span>${t.viewLauncher} <span aria-hidden="true">↓</span></span></a>` : ""}
           <div class="hero-content">
             <p class="hero-description">${t.description}</p>
@@ -145,6 +142,7 @@ function page(lang) {
           <dl class="metrics"><div><dt>${t.average}</dt><dd>${(27.43).toLocaleString(lang)}</dd></div><div><dt>${t.low}</dt><dd>${(9.8).toLocaleString(lang, {minimumFractionDigits: 2})}</dd></div><div><dt>${t.frames}</dt><dd>${(3781).toLocaleString(lang)}</dd></div></dl>
           <p class="conditions">${t.settings}<br>${t.scene}</p>
           <p class="muted">${t.chartCaption}</p>
+          <p class="comparison">${lang === "tr" ? "Hotfix2 karşılaştırması: 30,02 ve 28,60 FPS. Doku azaltma iki sürümde de kapalıyken 31,22 ve 32,25 FPS. Ölçümler genel bir hız artışı göstermiyor." : "Hotfix2 comparison: 30.02 vs 28.60 FPS. With automatic texture thinning off on both builds: 31.22 vs 32.25 FPS. These tests show no consistent speedup."}</p>
           <a class="text-link" href="${docs}/BENCHMARKS.md">${t.method} ${arrow}</a>
         </div>
       </div>

@@ -10,6 +10,8 @@ Larp-Purple is an independent open-source project. [Upstream project credits](CR
 
 [![Stability workflow](https://github.com/24FeiFei1/Larp-Purple/actions/workflows/stability.yml/badge.svg?branch=main)](https://github.com/24FeiFei1/Larp-Purple/actions/workflows/stability.yml)
 
+Larp-Purple brings a Windows launcher, graphics settings and shader diagnostics together. See the [measured hotfix2 comparison](BENCHMARKS.md#comparison-with-hotfix2) for hardware and results.
+
 ## Install on Windows
 
 Download the newest Windows ZIP from [GitHub Releases](https://github.com/24FeiFei1/Larp-Purple/releases). Back up your saves and check the ZIP against the release’s `SHA256SUMS.txt`.

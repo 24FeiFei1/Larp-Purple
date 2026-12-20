@@ -62,7 +62,7 @@ try {
     await page.getByRole("link", { name: "TR", exact: true }).click();
     assert.equal(page.url(), base);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    assert.equal(await page.locator(".hero-image").evaluate(image => image.decode().then(() => image.naturalWidth)), 1600);
+    assert.equal(await page.locator(".hero-image").count(), 0);
     await page.screenshot({ path: "captures/tr-" + name + ".png", fullPage: true });
     assert.deepEqual(errors, []);
     console.log(name + ": Turkish and English pages, download URL, chart, assets, navigation and width passed");
