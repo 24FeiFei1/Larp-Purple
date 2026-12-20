@@ -1581,9 +1581,9 @@ mod tests {
         assert_eq!(sys_json["monitors"][0]["device"], "DISPLAY1");
         assert_eq!(sys_json["monitors"][1]["hdr_capable"], true);
 
-        // 4. build.json reports launcher 0.7.0 and prerelease release string
+        // 4. build.json distinguishes this launcher from the fixture runtime
         let build_json: Value = serde_json::from_str(&read_entry("build.json")?)?;
-        assert_eq!(build_json["launcher"], "0.7.0");
+        assert_eq!(build_json["launcher"], env!("CARGO_PKG_VERSION"));
         assert_eq!(build_json["release"], "v0.7.0-experimental");
 
         // 5. Non-null synthesized JSON metrics
