@@ -35,6 +35,12 @@ export default {
       ["ZIP dosyasını indirin ve açın", "İndirdiğiniz dosyanın SHA-256 değerini yayımlanan değerle karşılaştırın, ardından ZIP dosyasını hazırladığınız klasöre açın."],
       ["Oyununuzu seçin", "larp-launcher.exe dosyasını açın. Oyunun .exe dosyasını veya MicrosoftGame.config dosyasını içeren klasörü seçin, bir grafik profili seçin ve Oyna’ya basın."]
     ],
+    standaloneSteps: [
+      ["ZIP dosyasını açın", "İndirdiğiniz dosyanın SHA-256 değerini yayımlanan değerle karşılaştırın. ZIP dosyasını boş bir klasöre açın."],
+      ["Oyununuzu seçin", "larp-launcher.exe dosyasını açın. Oyunun .exe dosyasını veya MicrosoftGame.config dosyasını içeren klasörü seçin."],
+      ["İlk açılışı yapın", "Oyunun kendi yükseltme ayarını kullanın, kare üretimini kapalı tutun ve Oyna’ya basın. Windows bir Visual C++ dosyasının eksik olduğunu bildirirse Microsoft’un x64 paketini kurun."]
+    ],
+    redist: "Microsoft Visual C++ (x64)",
     fullGuide: "Kurulum ve geri alma kılavuzu",
     compatibility: "Uyumluluk ve bilinen sınırlamalar",
     history: "Sürüm geçmişi",
@@ -81,6 +87,12 @@ export default {
       ["Download and extract the ZIP", "Check the ZIP’s SHA-256 checksum against the published value, then extract it into the folder you prepared."],
       ["Choose your game", "Open larp-launcher.exe. Pick the folder containing your game’s .exe or MicrosoftGame.config file, choose a graphics preset and press Play."]
     ],
+    standaloneSteps: [
+      ["Extract the ZIP", "Check the downloaded ZIP against the published SHA-256 checksum. Extract the ZIP into an empty folder."],
+      ["Choose your game", "Open larp-launcher.exe. Pick the folder containing your game’s .exe or MicrosoftGame.config file."],
+      ["Start the game", "Use the game’s own upscaler, leave frame generation off and press Play. If Windows reports a missing Visual C++ file, install Microsoft’s x64 package."]
+    ],
+    redist: "Microsoft Visual C++ (x64)",
     fullGuide: "Installation and rollback guide",
     compatibility: "Compatibility and known limitations",
     history: "Release history",

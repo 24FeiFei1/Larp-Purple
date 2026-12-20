@@ -24,7 +24,7 @@ try {
     assert.equal(await page.locator("html").getAttribute("lang"), "tr");
     assert.equal(await page.getByRole("heading", { level: 1 }).innerText(), "Larp-Purple");
     assert.match(await page.locator("[data-download]").getAttribute("href"),
-      /^https:\/\/github\.com\/24FeiFei1\/Larp-Purple\/releases\/download\/[^/]+\/Larp-Purple-[^/]+-windows-x64\.zip$/);
+      /^https:\/\/github\.com\/24FeiFei1\/Larp-Purple\/releases\/download\/[^/]+\/Larp-Purple-[^/]+-windows-x64(?:-standalone)?\.zip$/);
     const chart = page.getByRole("img", { name: "27 ölçüm aralığında ortalama FPS" });
     assert.equal(await chart.locator("circle").count(), 27);
     const photos = page.locator("img.capture");

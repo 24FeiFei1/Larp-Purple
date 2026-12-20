@@ -9,12 +9,14 @@ const docs = repo + "/blob/main";
 const releases = JSON.parse((await readFile(releaseFile, "utf8")).replace(/^\uFEFF/, ""))
   .filter(release => !release.draft && release.published_at)
   .sort((a, b) => b.published_at.localeCompare(a.published_at));
-const asset = (release, matcher) =>
-  release?.assets.find(item => matcher.test(item.name))?.browser_download_url;
-const packageFile = /^Larp-Purple-[\w.-]+-windows-x64\.zip$/i;
-const latest = releases.find(release => asset(release, packageFile));
-const download = asset(latest, packageFile);
-const checksum = asset(latest, /^SHA256SUMS\.txt$/);
+const asset = (release, matcher) => release?.assets.find(item => matcher.test(item.name));
+const overlayFile = /^Larp-Purple-[\w.-]+-windows-x64\.zip$/i;
+const standaloneFile = /^Larp-Purple-[\w.-]+-windows-x64-standalone\.zip$/i;
+const latest = releases.find(release => asset(release, standaloneFile) || asset(release, overlayFile));
+const standalone = asset(latest, standaloneFile);
+const download = (standalone || asset(latest, overlayFile))?.browser_download_url;
+const checksum = asset(latest, /^SHA256SUMS\.txt$/)?.browser_download_url;
+const redist = "https://aka.ms/vc14/vc_redist.x64.exe";
 const launcherImages = releases.flatMap(release => release.assets)
   .filter(item => /^launcher-[\w-]+\.(?:png|webp)$/i.test(item.name))
   .sort((a, b) => a.name.localeCompare(b.name));
@@ -50,6 +52,7 @@ function page(lang) {
   const root = lang === "tr" ? "./" : "../";
   const switchUrl = lang === "tr" ? "./en/" : "../";
   const tag = latest?.tag_name;
+  const steps = standalone ? t.standaloneSteps : t.steps;
   const packageLink = download || repo + "/releases";
   const logo = `<img src="${root}assets/mark.svg" alt="" width="33" height="33"> <span>Larp-Purple</span>`;
   return `<!doctype html>
@@ -111,8 +114,8 @@ function page(lang) {
 
     <section class="wrap section" id="installation">
       <div class="install-grid">
-        <div><h2>${t.install}</h2><ol class="steps">${t.steps.map(([title, detail]) => `<li><strong>${title}</strong><p>${detail}</p></li>`).join("")}</ol>
-          <a class="text-link" href="${docs}/docs/releases.md">${t.fullGuide} ${arrow}</a>
+        <div><h2>${t.install}</h2><ol class="steps">${steps.map(([title, detail]) => `<li><strong>${title}</strong><p>${detail}</p></li>`).join("")}</ol>
+          ${standalone ? `<a class="text-link" href="${redist}">${t.redist} ${arrow}</a>` : `<a class="text-link" href="${docs}/docs/releases.md">${t.fullGuide} ${arrow}</a>`}
           ${checksum ? `<a class="text-link checksum" href="${escape(checksum)}">SHA256SUMS.txt ${arrow}</a>` : ""}
         </div>
         <div><h2>${t.requirements}</h2><dl class="specs">${t.specs.map(([name, description]) => `<div><dt>${name}</dt><dd>${description}</dd></div>`).join("")}</dl>
