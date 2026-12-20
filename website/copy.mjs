@@ -1,11 +1,11 @@
 export default {
   tr: {
-    description: "Uyumlu Xbox Series X|S oyunlarını Windows’ta çalıştırın. Destek ve performans oyuna ve bilgisayarınıza göre değişir.",
+    description: "Uyumlu Xbox Series X|S oyunlarını Windows’ta çalıştırın.",
     nav: ["Gereksinimler", "Kurulum", "Performans", "Sürümler"],
     platform: "Windows x64",
-    download: "Windows paketini indir",
+    download: "Windows için indir",
     releases: "GitHub sürümleri",
-    setupLink: "Kurulum adımları",
+    setupLink: "Kurulum rehberi",
     openSource: "Açık kaynak",
     packageTitle: "Windows indirmesi",
     packageLabel: "Paket",
@@ -61,12 +61,12 @@ export default {
     skip: "İçeriğe geç"
   },
   en: {
-    description: "Run compatible Xbox Series X|S games on Windows. Support and performance vary by game and PC.",
+    description: "Run compatible Xbox Series X|S games on Windows.",
     nav: ["Requirements", "Installation", "Performance", "Releases"],
     platform: "Windows x64",
     download: "Download for Windows",
     releases: "GitHub releases",
-    setupLink: "Setup instructions",
+    setupLink: "Setup guide",
     openSource: "Open source",
     packageTitle: "Windows download",
     packageLabel: "Package",

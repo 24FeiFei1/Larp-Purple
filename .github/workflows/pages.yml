@@ -44,10 +44,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" > releases.json
+          npm ci --prefix website --no-audit --no-fund
           node website/build.mjs releases.json preview/Larp-Purple
       - name: Install browser test dependency
         run: |
-          npm install --no-save --prefix website playwright@1.56.1
           website/node_modules/.bin/playwright install --with-deps chromium
       - name: Verify the site in desktop and mobile Chromium
         run: |

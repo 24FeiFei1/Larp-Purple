@@ -1,0 +1,14 @@
+{
+  "name": "larp-purple-pages",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "5.3.2",
+    "@material/web": "2.5.0",
+    "esbuild": "0.28.2",
+    "playwright": "1.56.1"
+  }
+}

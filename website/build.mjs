@@ -1,3 +1,6 @@
+import bay from "./bay.mjs";
+import { build } from "esbuild";
+import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -15,7 +18,8 @@ const releases = JSON.parse((await readFile(releaseFile, "utf8")).replace(/^\uFE
 const asset = (release, matcher) => release?.assets.find(item => matcher.test(item.name));
 const overlayFile = /^Larp-Purple-[\w.-]+-windows-x64\.zip$/i;
 const standaloneFile = /^Larp-Purple-[\w.-]+-windows-x64-standalone\.zip$/i;
-const latest = releases.find(release => asset(release, standaloneFile) || asset(release, overlayFile));
+const latest = releases.find(release => !release.prerelease && asset(release, standaloneFile))
+  ?? releases.find(release => asset(release, standaloneFile) || asset(release, overlayFile));
 const standalone = asset(latest, standaloneFile);
 const packageAsset = standalone || asset(latest, overlayFile);
 const download = packageAsset?.browser_download_url;
@@ -41,20 +45,29 @@ const arrow = '<span aria-hidden="true">↗</span>';
 function chart(t, lang) {
   return `<svg class="chart" viewBox="0 0 550 229" role="img" aria-labelledby="chart-title">
     <title id="chart-title">${t.chartLabel}</title>
-    <defs><linearGradient id="chart-fill" x2="0" y2="1"><stop stop-color="#80d5cb" stop-opacity=".37"/><stop offset="1" stop-color="#80d5cb" stop-opacity=".02"/></linearGradient></defs>
+    <defs><linearGradient id="chart-fill" x2="0" y2="1"><stop stop-color="#c8afff" stop-opacity=".37"/><stop offset="1" stop-color="#c8afff" stop-opacity=".02"/></linearGradient></defs>
     <text x="5" y="13">FPS</text>
-    ${[0, 10, 20, 30, 40].map(value => `<path d="M42 ${axisY(value)}H518" stroke="#3e4947"/><text x="30" y="${axisY(value) + 4}" text-anchor="end">${value}</text>`).join("")}
+    ${[0, 10, 20, 30, 40].map(value => `<path d="M42 ${axisY(value)}H518" stroke="#393540"/><text x="30" y="${axisY(value) + 4}" text-anchor="end">${value}</text>`).join("")}
     <polygon points="42,194 ${line} 518,194" fill="url(#chart-fill)"/>
-    <polyline points="${line}" stroke="#80d5cb" stroke-width="3" stroke-linejoin="round" fill="none"/>
-    ${points.map(([x, y], i) => `<circle cx="${x}" cy="${y.toFixed(2)}" r="3" fill="#80d5cb"><title>${i + 1} · ${fps[i].toLocaleString(lang, { maximumFractionDigits: 2 })} FPS</title></circle>`).join("")}
+    <polyline points="${line}" stroke="#c8afff" stroke-width="3" stroke-linejoin="round" fill="none"/>
+    ${points.map(([x, y], i) => `<circle cx="${x}" cy="${y.toFixed(2)}" r="3" fill="#c8afff"><title>${i + 1} · ${fps[i].toLocaleString(lang, { maximumFractionDigits: 2 })} FPS</title></circle>`).join("")}
     <text x="42" y="218">1</text><text x="280" y="218" text-anchor="middle">${t.window}</text><text x="518" y="218" text-anchor="end">${fps.length}</text>
   </svg>`;
 }
 
-function page(lang) {
+const symbols = [
+  "M2 4h20v13H2zM8 21h8m-4-4v4",
+  "M4 4h6l2 2h8v14h-7l-1 1-1-1H4zM12 6v15",
+  "M2 12h5l3-8 4 16 3-8h5",
+  "M3 11a9 9 0 1 1 2 7M3 4v7h6m3-4v6l4 2"
+];
+function icon(path) {
+  return `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>`;
+}
+
+function page(lang, root) {
   const t = copy[lang];
-  const root = lang === "tr" ? "./" : "../";
-  const switchUrl = lang === "tr" ? "./en/" : "../";
+  const tr = lang === "tr";
   const packageKind = standalone ? t.standaloneLabel : t.overlayLabel;
   const releaseStatus = latest?.prerelease ? t.published : t.release;
   const packageSize = packageAsset?.size
@@ -69,49 +82,53 @@ function page(lang) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101414">
+  <meta name="theme-color" content="#0c0a10">
   <meta name="description" content="${t.description}">
   <title>Larp-Purple · Windows x64</title>
   <link rel="icon" href="${root}assets/mark.svg" type="image/svg+xml">
-  <link rel="alternate" hreflang="tr" href="${root}">
-  <link rel="alternate" hreflang="en" href="${root}en/">
+  <link rel="alternate" hreflang="tr" href="${root}tr/">
+  <link rel="alternate" hreflang="en" href="${root}">
   <link rel="stylesheet" href="${root}${stylesheet}">
+  <script type="module" src="${root}console.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">${t.skip}</a>
   <header class="masthead">
     <div class="bar">
-      <a class="brand" href="${root}${lang === "en" ? "en/" : ""}">${logo}</a>
-      <nav class="nav" aria-label="${lang === "tr" ? "Ana sayfa bölümleri" : "Page sections"}">${anchors.map((id, i) => `<a href="#${id}">${t.nav[i]}</a>`).join("")}</nav>
-      <div class="translations"><a href="${root}" hreflang="tr" lang="tr" ${lang === "tr" ? 'aria-current="page"' : ""}>TR</a><a href="${lang === "tr" ? switchUrl : "./"}" hreflang="en" lang="en" ${lang === "en" ? 'aria-current="page"' : ""}>EN</a></div>
+
+      <a class="brand" href="#main">${logo}</a>
+      <div class="tools">
+        <a href="${repo}">GitHub ${arrow}</a>
+        <div class="translations">
+          <a href="${root}" hreflang="en" lang="en" ${tr ? "" : 'aria-current="page"'}>EN</a>
+          <a href="${root}tr/" hreflang="tr" lang="tr" ${tr ? 'aria-current="page"' : ""}>TR</a>
+        </div>
+      </div>
     </div>
   </header>
   <main id="main">
     <section class="hero" aria-labelledby="title">
       <div class="wrap product">
         <div class="hero-content">
-          <p class="label">${t.platform} <span aria-hidden="true">/</span> ${t.openSource}</p>
-          <h1 id="title">Larp<span>-Purple</span></h1>
+          <div class="label">${icon("M3 4h18v13H3zM8 21h8m-4-4v4")} ${t.platform}
+            ${latest ? `<a href="${escape(latest.html_url)}">${escape(latest.tag_name)}${latest.prerelease ? " · " + releaseStatus : ""}</a>` : ""}
+          </div>
+          <h1 id="title">Larp-Purple</h1>
           <p class="hero-description">${t.description}</p>
-          <a class="text-link" href="#compatibility">${t.requirements} <span aria-hidden="true">↓</span></a>
-        </div>
-        <div class="download-panel">
-          <h2>${t.packageTitle}</h2>
-          ${latest ? `<dl class="release-data">
-            <div><dt>${t.release}</dt><dd><a href="${escape(latest.html_url)}">${escape(latest.tag_name)}</a> · ${releaseStatus}</dd></div>
-            <div><dt>${t.packageLabel}</dt><dd>${packageKind}${packageSize ? ` · ${packageSize}` : ""}</dd></div>
-          </dl>` : ""}
           <div class="hero-actions">
-            <a class="button" data-download href="${escape(packageLink)}">${download ? down + t.download : t.releases}</a>
-            <a class="text-link" href="#installation">${t.setupLink} <span aria-hidden="true">↓</span></a>
+            <a class="button" data-download href="${escape(packageLink)}"><md-ripple></md-ripple>${download ? down + t.download : t.releases}</a>
+            <a class="secondary" href="#installation"><md-ripple></md-ripple>${t.setupLink}</a>
           </div>
           <div class="package-details">
-            <p>${latest ? (standalone ? t.standaloneNote : t.overlayNote) : t.gameFiles}</p>
-            ${checksumLink}
+            ${latest ? packageKind + (packageSize ? " · " + packageSize : "") : t.gameFiles} ${checksumLink}
+            ${latest && !standalone ? `<p>${t.overlayNote}</p>` : ""}
           </div>
         </div>
       </div>
     </section>
+    <nav class="wrap nav" aria-label="${tr ? "Bölümler" : "Sections"}">
+      ${anchors.map((id, i) => `<a href="#${id}"><md-ripple></md-ripple>${icon(symbols[i])}${t.nav[i]}</a>`).join("")}
+    </nav>
 
     <div class="wrap section install-grid">
       <section id="compatibility">
@@ -158,7 +175,8 @@ function page(lang) {
         <time datetime="${escape(release.published_at)}">${new Intl.DateTimeFormat(lang, {dateStyle: "medium", timeZone: "UTC"}).format(new Date(release.published_at))}</time>
         <a class="text-link" href="${escape(release.html_url)}">${t.notes} ${arrow}</a>
       </div>`).join("")}
-      <a class="text-link all-releases" href="${repo}/releases">${t.releases} ${arrow}</a>
+      <md-outlined-button class="all-releases" href="${repo}/releases">${t.releases} ${arrow}</md-outlined-button>
+      <noscript><a href="${repo}/releases">${t.releases}</a></noscript>
     </section>
   </main>
   <footer><div class="wrap footer">
@@ -172,6 +190,19 @@ function page(lang) {
 
 await mkdir(resolve(out, "en"), {recursive: true});
 await cp(new URL("./assets", import.meta.url), resolve(out, "assets"), {recursive: true});
+await writeFile(resolve(out, "assets/bay.svg"), bay());
 await writeFile(resolve(out, stylesheet), css);
-await writeFile(resolve(out, "index.html"), page("tr"));
-await writeFile(resolve(out, "en/index.html"), page("en"));
+await mkdir(resolve(out, "tr"), {recursive: true});
+await build({
+  entryPoints: [fileURLToPath(new URL("./console.mjs", import.meta.url))],
+  outfile: resolve(out, "console.js"), bundle: true, minify: true, format: "esm",
+  legalComments: "linked"
+});
+const font = new URL("./node_modules/@fontsource-variable/manrope/", import.meta.url);
+for (const subset of ["latin", "latin-ext"]) {
+  await cp(new URL(`files/manrope-${subset}-wght-normal.woff2`, font), resolve(out, `${subset}.woff2`));
+}
+await cp(new URL("LICENSE", font), resolve(out, "manrope-license.txt"));
+await writeFile(resolve(out, "index.html"), page("en", "./"));
+await writeFile(resolve(out, "en/index.html"), page("en", "../"));
+await writeFile(resolve(out, "tr/index.html"), page("tr", "../"));
