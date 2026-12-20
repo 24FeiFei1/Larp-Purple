@@ -513,7 +513,7 @@ impl AppState {
         let hero = Rect::new(x + HERO.x, y + HERO.y, HERO.w, HERO.h);
         p.border(hero, LINE, 1., 0., None);
         let left = hero.x + 32.;
-        label(p, "Game installation", left, hero.y + 64., 16., WHITE);
+        label(p, "Your game", left, hero.y + 64., 16., WHITE);
         let name = self
             .game
             .as_ref()
@@ -576,7 +576,7 @@ impl AppState {
             );
             slot += rows;
         }
-        label(p, "Quality preset", x + 48., y + 441., 21., WHITE);
+        label(p, "Graphics preset", x + 48., y + 441., 21., WHITE);
         self.cards(p, x + 48., y + 456., self.writable());
         rule(p, x + 48., y + 588., 568.);
         label(p, "Hardware", x + 48., y + 620., 19., WHITE);
@@ -606,10 +606,10 @@ impl AppState {
     }
     fn health_panel(&mut self, p: &mut Painter, r: Rect) {
         rule(p, r.x, r.y, r.w);
-        label(p, "System health", r.x, r.y + 32., 19., WHITE);
+        label(p, "PC check", r.x, r.y + 32., 19., WHITE);
         let Some(report) = &self.health else {
             let t = if self.smoke {
-                "Health checks run when the launcher opens"
+                "Checks run when you open the launcher"
             } else {
                 "Checking your PC…"
             };
@@ -1239,9 +1239,9 @@ impl AppState {
             "Shortcut with artwork".to_string()
         };
         let report = if self.include_save {
-            "Zip of logs · includes latest save"
+            "Includes logs and your latest save"
         } else {
-            "Zip of logs for a bug report"
+            "Collect logs in a ZIP file"
         };
         let groups: [(&str, [(u32, &str, String); 4]); 3] = [
             (
@@ -1250,18 +1250,18 @@ impl AppState {
                     (
                         SHADERS,
                         "Shader cache",
-                        "Inspect cache location and cleanup".into(),
+                        "Find or clear cached shaders".into(),
                     ),
                     (
                         SAVES,
                         "Save manager",
                         "Import, back up and restore saves".into(),
                     ),
-                    (HISTORY, "Snapshots", "Restore earlier settings".into()),
+                    (HISTORY, "Settings history", "Restore earlier settings".into()),
                     (
                         LMB_FILE,
-                        "Open lmb.toml",
-                        "Open the launcher settings file".into(),
+                        "Open settings file",
+                        "Open lmb.toml in a text editor".into(),
                     ),
                 ],
             ),
@@ -1290,7 +1290,7 @@ impl AppState {
                 "Diagnostics",
                 [
                     (LOGS, "Open logs folder", "Launcher and game logs".into()),
-                    (REPORT, "Create problem report", report.into()),
+                    (REPORT, "Save a problem report", report.into()),
                     (
                         INCLUDE_SAVE,
                         "Include latest save",
