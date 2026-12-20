@@ -5,6 +5,7 @@ const shortcuts = Array.from(document.querySelectorAll(".nav a"));
 const panels = shortcuts.map(el => document.getElementById(el.hash.slice(1)));
 const translations = document.querySelectorAll(".translations a");
 const playerButton = document.querySelector("[data-trailer-play]");
+const trailer = playerButton?.parentElement;
 if (playerButton) {
   playerButton.hidden = false;
   playerButton.addEventListener("click", () => {
@@ -13,9 +14,9 @@ if (playerButton) {
     player.src = "https://www.youtube-nocookie.com/embed/VQRLujxTm3c";
     player.allowFullscreen = true;
     player.referrerPolicy = "strict-origin-when-cross-origin";
-    playerButton.closest("[data-trailer]").replaceChildren(player);
+    trailer.replaceChildren(player);
     player.focus({ preventScroll: true });
-  }, { once: true });
+  });
 }
 function sync() {
   const hash = location.hash === "#launcher" ? "#installation" : location.hash;
@@ -26,6 +27,9 @@ function sync() {
     panels[i].hidden = i !== active;
   });
   for (const link of translations) link.hash = active ? shortcuts[active].hash : "";
+  if (panels[active].id !== "media" && trailer?.querySelector("iframe")) {
+    trailer.replaceChildren(playerButton);
+  }
   panels[active].scrollTop = 0;
 }
 document.documentElement.classList.add("console");

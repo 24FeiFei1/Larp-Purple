@@ -90,6 +90,7 @@ try {
 
     await shortcuts.last().click();
     await panel("releases");
+    assert.equal(await page.locator(".trailer iframe").count(), 0);
     await page.getByRole("link", { name: "EN", exact: true }).click();
     assert.equal(new URL(page.url()).pathname, "/Larp-Purple/");
     assert.equal(await page.locator("html").getAttribute("lang"), "en");
