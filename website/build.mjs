@@ -38,7 +38,7 @@ const fps = [24.31, 25.05, 23.75, 25.71, 25.12, 25.83, 28.75, 30.73, 31.93, 31.3
 const axisY = value => 194 - value * 4.15;
 const points = fps.map((value, i) => [42 + 476 * i / (fps.length - 1), axisY(value)]);
 const line = points.map(([x, y]) => x + "," + y.toFixed(2)).join(" ");
-const anchors = ["compatibility", "installation", "performance", "releases"];
+const anchors = ["home", "compatibility", "installation", "performance", "releases"];
 const down = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg>';
 const arrow = '<span aria-hidden="true">↗</span>';
 
@@ -56,6 +56,7 @@ function chart(t, lang) {
 }
 
 const symbols = [
+  "M3 10L12 3l9 7v11h-6v-7H9v7H3z",
   "M2 4h20v13H2zM8 21h8m-4-4v4",
   "M4 4h6l2 2h8v14h-7l-1 1-1-1H4zM12 6v15",
   "M2 12h5l3-8 4 16 3-8h5",
@@ -96,7 +97,7 @@ function page(lang, root) {
   <header class="masthead">
     <div class="bar">
 
-      <a class="brand" href="#main">${logo}</a>
+      <a class="brand" href="#home">${logo}</a>
       <div class="tools">
         <a href="${repo}">GitHub ${arrow}</a>
         <div class="translations">
@@ -107,7 +108,7 @@ function page(lang, root) {
     </div>
   </header>
   <main id="main">
-    <section class="hero" aria-labelledby="title">
+    <section id="home" tabindex="0" class="hero" aria-labelledby="title">
       <div class="wrap product">
         <div class="hero-content">
           <div class="label">${icon("M3 4h18v13H3zM8 21h8m-4-4v4")} ${t.platform}
@@ -127,22 +128,19 @@ function page(lang, root) {
       </div>
     </section>
     <nav class="wrap nav" aria-label="${tr ? "Bölümler" : "Sections"}">
-      ${anchors.map((id, i) => `<a href="#${id}"><md-ripple></md-ripple>${icon(symbols[i])}${t.nav[i]}</a>`).join("")}
+      ${anchors.map((id, i) => `<a href="#${id}"><md-ripple></md-ripple>${icon(symbols[i])}${i === 0 ? (tr ? "Ana sayfa" : "Home") : t.nav[i - 1]}</a>`).join("")}
     </nav>
 
-    <div class="wrap section install-grid">
-      <section id="compatibility">
+    <section id="compatibility" tabindex="0" class="wrap section">
         <h2>${t.requirements}</h2>
         <dl class="specs">${t.specs.map(([name, description]) => `<div><dt>${name}</dt><dd>${description}</dd></div>`).join("")}</dl>
         <a class="text-link" href="${docs}/COMPATIBILITY.md">${t.compatibility} ${arrow}</a>
       </section>
-      <section id="installation">
+    <section id="installation" tabindex="0" class="wrap section">
         <h2>${t.install}</h2>
         <ol class="steps">${steps.map(([title, detail]) => `<li><strong>${title}</strong><p>${detail}</p></li>`).join("")}</ol>
         ${standalone ? `<a class="text-link" href="${redist}">${t.redist} ${arrow}</a>` : `<a class="text-link" href="${docs}/docs/releases.md#older-releases">${t.fullGuide} ${arrow}</a>`}
         ${standalone ? `<a class="text-link" href="${docs}/docs/releases.md">${t.fullSetup} ${arrow}</a>` : ""}
-      </section>
-    </div>
 
     <section class="showcase" id="launcher">
       <div class="wrap section">
@@ -151,7 +149,9 @@ function page(lang, root) {
       </div>
     </section>
 
-    <section class="wrap section" id="performance">
+    </section>
+
+    <section class="wrap section" tabindex="0" id="performance">
       <h2>${t.title}</h2>
       <div class="performance-grid">
         <figure class="plot">
@@ -168,7 +168,7 @@ function page(lang, root) {
       </div>
     </section>
 
-    <section class="wrap history section" id="releases">
+    <section class="wrap history section" tabindex="0" id="releases">
       <h2>${t.history}</h2>
       ${releases.slice(0, 8).map(release => `<div class="release-row">
         <span><strong>${escape(release.tag_name)}</strong> <span class="release-type">${release.prerelease ? t.published : t.release}</span></span>
@@ -177,12 +177,12 @@ function page(lang, root) {
       </div>`).join("")}
       <md-outlined-button class="all-releases" href="${repo}/releases">${t.releases} ${arrow}</md-outlined-button>
       <noscript><a href="${repo}/releases">${t.releases}</a></noscript>
+    <footer><div class="footer">
+    <a class="brand" href="#home">${logo}</a><p>${t.footer}</p>
+    <div><a href="${repo}">${t.source} ${arrow}</a><a href="${docs}/LICENSE">GPL-3.0-or-later</a></div>
+    </div></footer>
     </section>
   </main>
-  <footer><div class="wrap footer">
-    <a class="brand" href="#main">${logo}</a><p>${t.footer}</p>
-    <div><a href="${repo}">${t.source} ${arrow}</a><a href="${docs}/LICENSE">GPL-3.0-or-later</a></div>
-  </div></footer>
 </body>
 </html>
 `;

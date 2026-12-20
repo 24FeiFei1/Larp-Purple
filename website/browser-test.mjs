@@ -28,10 +28,27 @@ try {
     assert((await page.request.get(base + "assets/bay.svg")).ok());
     await page.screenshot({ path: "captures/home-" + name + ".png", scale: "css" });
     const shortcuts = page.getByRole("navigation").getByRole("link");
+    async function panel(id) {
+      await page.locator("#" + id).waitFor({ state: "visible", timeout: 4000 });
+      assert.equal(await page.locator("main > section:visible").count(), 1);
+      assert.equal(await page.locator(".nav [aria-current]").getAttribute("href"), "#" + id);
+      assert.equal(await page.evaluate(() => window.scrollY), 0);
+      assert(await page.locator(".nav").evaluate(el => el.getBoundingClientRect().bottom <= innerHeight + 1));
+    }
+    await panel("home");
+    await page.locator(".secondary").click();
+    await panel("installation");
+    await page.goBack();
+    await panel("home");
+    await page.goForward();
+    await panel("installation");
+    await shortcuts.first().click();
     await shortcuts.first().focus();
     await page.keyboard.press("ArrowLeft");
+    await panel("releases");
     assert(await shortcuts.last().evaluate(el => el === document.activeElement));
     await page.keyboard.press("ArrowRight");
+    await panel("home");
     assert(await shortcuts.first().evaluate(el => el === document.activeElement));
     await page.getByRole("link", { name: "TR", exact: true }).click();
     assert.equal(page.url(), base + "tr/");
@@ -49,21 +66,28 @@ try {
     assert(await page.locator(".package-details").getByRole("link", { name: "SHA256SUMS.txt" }).isVisible());
     await page.getByRole("navigation").getByRole("link", { name: "Gereksinimler" }).click();
     assert.equal(new URL(page.url()).hash, "#compatibility");
+    await panel("compatibility");
+    assert(await page.getByRole("heading", { name: "Sistem gereksinimleri" }).isVisible());
+    await shortcuts.nth(3).click();
+    await panel("performance");
     const chart = page.getByRole("img", { name: "27 ölçüm aralığında ortalama FPS" });
     assert.equal(await chart.locator("circle").count(), 27);
+    await page.getByRole("navigation").getByRole("link", { name: "Kurulum" }).click();
+    await panel("installation");
     const photos = page.locator("img.capture");
     for (const photo of await photos.all()) {
       await photo.scrollIntoViewIfNeeded();
       assert(await photo.evaluate(image => image.decode().then(() => true)), "Launcher capture must load");
     }
 
-    await page.getByRole("navigation").getByRole("link", { name: "Kurulum" }).click();
-    assert.equal(new URL(page.url()).hash, "#installation");
-    assert(await page.getByRole("heading", { name: "Sistem gereksinimleri" }).isVisible());
+    await shortcuts.last().click();
+    await panel("releases");
     await page.getByRole("link", { name: "EN", exact: true }).click();
     assert.equal(new URL(page.url()).pathname, "/Larp-Purple/");
     assert.equal(await page.locator("html").getAttribute("lang"), "en");
     assert(await page.getByRole("heading", { name: "Release history" }).isVisible());
+    await shortcuts.first().click();
+    await panel("home");
     assert(await page.getByRole("link", { name: "Download for Windows" }).isVisible());
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.screenshot({ path: "captures/en-" + name + ".png", fullPage: true });
@@ -71,13 +95,19 @@ try {
     await page.getByRole("link", { name: "TR", exact: true }).click();
     assert.equal(page.url(), base + "tr/");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    await page.goto(base + "en/");
+    await page.goto(base + "en/#performance");
+    await panel("performance");
     assert.equal(await page.locator("html").getAttribute("lang"), "en");
     await page.goto(base + "tr/");
     await page.screenshot({ path: "captures/tr-" + name + ".png", fullPage: true });
     assert.deepEqual(errors, []);
     console.log(name + ": Turkish and English pages, download URL, chart, assets, navigation and width passed");
     await page.close();
+
+    const plain = await browser.newPage({ ...options, javaScriptEnabled: false });
+    await plain.goto(base);
+    assert.equal(await plain.locator("main > section:visible").count(), 5);
+    await plain.close();
   }
 } finally {
   await browser.close();
