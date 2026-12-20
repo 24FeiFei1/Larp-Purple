@@ -5,39 +5,41 @@ use image::{
 };
 use larp_launcher::preflight::HealthSeverity;
 
-const WHITE: Rgba = Rgba::hex(0xfffaff);
-const SUB: Rgba = Rgba::hex(0xc9c6dc);
-const LILAC: Rgba = Rgba::hex(0xc6afff);
-const PINK: Rgba = Rgba::hex(0xff94b8);
-const AMBER: Rgba = Rgba::hex(0xffc573);
-const BASE: Rgba = Rgba::hex(0x100e20);
-const PANEL: Rgba = Rgba::hex(0x201c33);
-const LINE: Rgba = Rgba::hex(0x4a415f);
-const DARK: Rgba = Rgba::hex(0x14090c);
-const ALERT: Rgba = Rgba::hex(0x482239);
-const GRAD: [Rgba; 3] = [
-    Rgba::hex(0xdcc1ff),
-    Rgba::hex(0xb69bff),
-    Rgba::hex(0x9670ff),
-];
-pub(crate) const LIST_TOP: f32 = 176.;
-pub(crate) const LIST_BOTTOM: f32 = 760.;
+const WHITE: Rgba = Rgba::hex(0xf6f1fa);
+const SUB: Rgba = Rgba::hex(0xc1b8c8);
+pub(super) const SELECTED: Rgba = Rgba::hex(0xc59af5);
+const PLAY_FILL: Rgba = Rgba::hex(0xb985f2);
+const SELECTED_BG: Rgba = Rgba::hex(0x3a2e49);
+const PINK: Rgba = Rgba::hex(0xf0a6a0);
+const AMBER: Rgba = Rgba::hex(0xe4c296);
+const BASE: Rgba = Rgba::hex(0x18171c);
+const SIDEBAR: Rgba = Rgba::hex(0x211d29);
+const PANEL: Rgba = Rgba::hex(0x25222b);
+const HOVER: Rgba = Rgba::hex(0x322b3b);
+const LINE: Rgba = Rgba::hex(0x463e4e);
+const DARK: Rgba = Rgba::hex(0x18171c);
+const ALERT: Rgba = Rgba::hex(0x37292a);
+pub(crate) const LIST_TOP: f32 = 108.;
+pub(crate) const LIST_BOTTOM: f32 = 716.;
 const LIST_X: f32 = 48.;
 const LIST_W: f32 = 764.;
-const ROW_H: f32 = 60.;
-const ROW_STRIDE: f32 = 66.;
+const ROW_H: f32 = 50.;
+const ROW_STRIDE: f32 = 52.;
 const HEAD_H: f32 = 44.;
 const WARP_H: f32 = 112.;
 const SIDE_X: f32 = 844.;
 const SIDE_W: f32 = 388.;
-const TAB_W: [f32; 5] = [104., 128., 172., 204., 104.];
+const VIEW_W: f32 = 1456.;
+const VIEW_H: f32 = 800.;
+const SIDEBAR_W: f32 = 176.;
+const HERO: Rect = Rect::new(48., 88., 1184., 310.);
 
 fn ty(size: f32) -> TypeToken {
-    let size = size.max(16.5);
+    let size = size.max(13.);
     TypeToken {
         size,
         line: size * 1.43,
-        semibold: true,
+        semibold: size >= 17.,
     }
 }
 fn label(p: &mut Painter, s: &str, x: f32, y: f32, size: f32, c: Rgba) {
@@ -54,8 +56,8 @@ fn fit(p: &mut Painter, s: &str, w: f32, size: f32) -> String {
     t
 }
 fn boxy(p: &mut Painter, r: Rect, c: Rgba) {
-    p.rect(r, c, 16.);
-    p.border(r, LINE, 1., 16., None);
+    p.rect(r, c, 2.);
+    p.border(r, LINE, 1., 2., None);
 }
 fn load_artwork(
     root: &Path,
@@ -66,26 +68,37 @@ fn load_artwork(
     let dirs = core::art::search_dirs(root, game.and_then(|g| g.parent()), Some(state_art));
     core::art::load_custom_image(&dirs, stem)
 }
-fn shade(img: &mut image::RgbaImage, s: f32, x: f32, y: f32, left: f32, floor: f32) {
-    for (u, v, p) in img.enumerate_pixels_mut() {
-        let a = ((u as f32 / s - x - left) / 530.).clamp(0., 1.);
-        let b = ((v as f32 / s - y - 310.) / 237.).clamp(0., 1.);
-        let f = (floor + (1. - floor) * a) * (1. - b * b * (3. - 2. * b));
-        for (c, k) in p.0[..3].iter_mut().zip([16., 14., 32.]) {
-            *c = (k + (*c as f32 - k) * f) as u8
+fn rule(p: &mut Painter, x: f32, y: f32, width: f32) {
+    p.rect(Rect::new(x, y, width, 1.), LINE, 0.);
+}
+
+fn icon(p: &mut Painter, paths: &[&[[f32; 2]]], x: f32, y: f32, color: Rgba) {
+    for path in paths {
+        for pair in path.windows(2) {
+            let point = |[u, v]: [f32; 2]| [x + u, y + v];
+            p.segment(point(pair[0]), point(pair[1]), 1.5, color);
         }
-        p.0[3] = 255;
     }
 }
-pub(crate) fn tab_rects(x: f32, y: f32) -> [Rect; 5] {
-    let total: f32 = TAB_W.iter().sum::<f32>() + 12. * 4.;
-    let mut left = x + 1236. - total;
-    std::array::from_fn(|i| {
-        let r = Rect::new(left, y + 18., TAB_W[i], 44.);
-        left += TAB_W[i] + 12.;
-        r
-    })
+
+include!(concat!(env!("OUT_DIR"), "/navigation.rs"));
+const NAV_ICONS: [&[&[[f32; 2]]]; 5] = [HOME, GRAPHICS, DISPLAY, CONTROLS, TOOLS];
+
+pub(super) fn viewport(spec: OutputSpec) -> (f32, f32, f32) {
+    let s = (spec.width as f32 / VIEW_W).min(spec.height as f32 / VIEW_H);
+    let x = (spec.width as f32 / s - VIEW_W) * 0.5;
+    let y = (spec.height as f32 / s - VIEW_H) * 0.5;
+    (s, x, y)
 }
+
+pub(super) fn tab_rects(x: f32, y: f32) -> [Rect; 5] {
+    std::array::from_fn(|i| Rect::new(x + 11., y + 112. + i as f32 * 53., 154., 47.))
+}
+
+pub(super) fn tab_indicator(r: Rect) -> Rect {
+    Rect::new(r.x, r.y + 9., 2.5, r.h - 18.)
+}
+
 fn readable_mib(mib: usize) -> String {
     format!("{:.0} GB", mib as f64 / 1024.)
 }
@@ -122,36 +135,41 @@ impl AppState {
         let (logo, hero) = (logo.as_ref(), hero.as_ref());
         self.custom_art = hero.is_some();
         self.logo_art = logo.is_some();
-        let mut img = if let Some(hero) = hero {
-            let mut out = image::RgbaImage::from_pixel(w, h, image::Rgba([16, 14, 32, 255]));
-            let height = (w as f32 * 9. / 16.).round() as u32;
-            let resized = hero.resize_exact(w, height.max(1), filter);
-            imageops::overlay(&mut out, &resized, 0, 0);
-            out
-        } else {
-            let dusk = larp_ui::backdrop::dusk(w, h);
-            image::RgbaImage::from_raw(w, h, dusk.rgba).unwrap()
-        };
-        let mut plain = img.clone();
-        shade(&mut img, s, x, y, 70., 0.22);
-        if let Some(logo) = logo {
-            shade(&mut plain, s, x, y, 440., 0.09);
-            let mark = logo.resize_exact((356. * s) as u32, (200. * s) as u32, filter);
-            imageops::overlay(
-                &mut img,
-                &mark,
-                ((x + 40.) * s) as i64,
-                ((y + 104.) * s) as i64,
-            );
-            if !home {
-                std::mem::swap(&mut img, &mut plain)
+        let mut plain =
+            image::RgbaImage::from_pixel(w, h, image::Rgba(Rgba::pack(BASE).to_le_bytes()));
+        let mut img = plain.clone();
+        let width = (HERO.w * s).round().max(1.) as u32;
+        let height = (HERO.h * s).round().max(1.) as u32;
+        let left = ((x + SIDEBAR_W + HERO.x) * s).round() as i64;
+        let top = ((y + HERO.y) * s).round() as i64;
+        let mut panorama = match hero {
+            Some(artwork) => {
+                let mut cover = artwork.resize_to_fill(width, height, filter).into_rgba8();
+                for (px, _, rgba) in cover.enumerate_pixels_mut() {
+                    let shade = 0.28 + (px as f32 / width as f32).min(0.65);
+                    for value in &mut rgba.0[..3] {
+                        *value = (*value as f32 * shade) as u8;
+                    }
+                }
+                cover
             }
-            self.alternate = Some(Image {
-                width: w,
-                height: h,
-                rgba: plain.into_raw(),
-            });
+            None => super::coast::panorama(width, height),
+        };
+        if let Some(logo) = logo {
+            let mark = logo.resize((184. * s) as u32, (80. * s) as u32, filter);
+            let at_x = width as i64 - mark.width() as i64 - (25. * s) as i64;
+            let at_y = height as i64 - mark.height() as i64 - (18. * s) as i64;
+            imageops::overlay(&mut panorama, &mark, at_x, at_y);
         }
+        imageops::overlay(&mut img, &panorama, left, top);
+        if !home {
+            std::mem::swap(&mut img, &mut plain);
+        }
+        self.alternate = Some(Image {
+            width: w,
+            height: h,
+            rgba: plain.into_raw(),
+        });
         self.backdrop = Image {
             width: w,
             height: h,
@@ -182,62 +200,52 @@ impl AppState {
         if !self.highlighted(id) {
             return;
         }
-        if self.mode == InputMode::Pointer {
-            p.border(r, WHITE.alpha(0.48), 1.5, 12., None);
-            return;
-        }
-        let a = [r.x, r.y, r.w, r.h];
-        let [x, y, w, h] = std::array::from_fn(|i| {
-            self.spring(
-                920 + i as u32,
-                a[i],
-                a[i],
-                SpringToken {
-                    k: 5200.,
-                    ..SPRING_FOCUS
-                },
-            )
-        });
-        p.border(
-            Rect::new(x, y, w, h).inset(-3., -3.),
-            LILAC,
-            2.,
-            14.,
-            Some((LILAC.alpha(0.22), 6.)),
-        );
+        let (color, inset) = if self.mode == InputMode::Pointer {
+            (SUB.alpha(0.6), 0.)
+        } else {
+            (SELECTED, 2.)
+        };
+        p.border(r.inset(inset, inset), color, 1.5, 2., None);
     }
     fn button(&mut self, p: &mut Painter, id: u32, r: Rect, s: &str, active: bool) {
-        let hot = id == PLAY || id == NEXT;
-        if hot {
-            p.gradient(r, GRAD, 12., 13.)
-        } else {
-            p.rect(
-                r,
-                if active {
-                    LILAC
-                } else if self.highlighted(id) {
-                    Rgba::hex(0x36314c)
-                } else {
-                    PANEL
-                },
-                12.,
-            );
-            if !active {
-                p.border(r, LINE, 1., 12., None)
+        let primary = id == PLAY || id == NEXT || id == DONE;
+        let fill = if id == PLAY {
+            if self.highlighted(id) {
+                SELECTED
+            } else {
+                PLAY_FILL
             }
+        } else if active {
+            SELECTED_BG
+        } else if primary {
+            WHITE
+        } else if self.highlighted(id) {
+            HOVER
+        } else {
+            PANEL
+        };
+        p.rect(r, fill, if id == PLAY { 7. } else { 4. });
+        if !primary {
+            p.border(r, if active { SELECTED } else { LINE }, 1., 3., None);
         }
-        let size = if id == PLAY { 25. } else { 16. };
-        let t = fit(p, s, r.w - 16., size);
+        let size = if id == PLAY { 20. } else { 16. };
+        let t = fit(p, s, r.w - 24., size);
         p.text_center(
             &t,
-            r.x + r.w * 0.5 + if id == PLAY { 12. } else { 0. },
+            r.x + r.w * 0.5 + if id == PLAY { 9. } else { 0. },
             r.y + r.h * 0.5 + size * 0.35,
             ty(size),
-            if hot || active { DARK } else { WHITE },
+            if primary { DARK } else { WHITE },
         );
         if id == PLAY {
+            let tw = p.measure(&t, ty(size), false);
             p.shape(
-                Rect::new(r.x + r.w * 0.5 - 53., r.y + r.h * 0.5 - 10., 17., 20.),
+                Rect::new(
+                    r.x + r.w * 0.5 - tw * 0.5 - 12.,
+                    r.y + r.h * 0.5 - 7.,
+                    10.,
+                    14.,
+                ),
                 Shape::TriangleRight,
                 DARK,
             );
@@ -248,49 +256,52 @@ impl AppState {
         }
     }
     fn toggle(&mut self, p: &mut Painter, id: u32, x: f32, y: f32, on: bool) {
-        let t = if on { 24. } else { 0. };
+        let t = if on { 15. } else { 0. };
         let dx = self.spring(1000 + id, t, t, SPRING_TOGGLE);
-        let (track, knob) = if on { (LILAC, BASE) } else { (LINE, WHITE) };
-        p.rect(Rect::new(x, y, 54., 30.), track, 15.);
-        p.rect(Rect::new(x + 4. + dx, y + 4., 22., 22.), knob, 11.)
+        let track = if on { SELECTED } else { LINE };
+        p.rect(Rect::new(x + 7., y + 4., 39., 22.), track, 4.);
+        p.rect(
+            Rect::new(x + 11. + dx, y + 8., 16., 14.),
+            if on { BASE } else { WHITE },
+            2.,
+        );
     }
     fn back(&mut self, p: &mut Painter, x: f32, y: f32, title: &str) {
-        self.button(p, BACK, Rect::new(x + 48., y + 100., 110., 42.), "‹ Back", false);
+        self.button(
+            p,
+            BACK,
+            Rect::new(x + 48., y + 100., 110., 42.),
+            "‹ Back",
+            false,
+        );
         label(p, title, x + 180., y + 131., 26., WHITE);
     }
     fn cards(&mut self, p: &mut Painter, x: f32, y: f32, enabled: bool) {
         let selected = self.selected();
         let recommended = self.recommended();
         for (i, (_, name, subtitle)) in PRESETS.iter().enumerate() {
-            let r = Rect::new(x + i as f32 * 240., y, 226., 110.);
+            let r = Rect::new(x + i as f32 * 237., y, 236., 102.);
             let on = selected == Some(i);
             let rec = recommended == i;
-            p.rect(r, if on { Rgba::hex(0x14353e) } else { PANEL }, 16.);
-            p.border(
-                r,
-                if on {
-                    LILAC
-                } else if rec {
-                    AMBER.alpha(0.7)
-                } else {
-                    LINE
-                },
-                if on || rec { 2. } else { 1. },
-                16.,
-                None,
-            );
-            if rec {
-                label(p, "RECOMMENDED", r.x + 17., y + 26., 12., AMBER);
+            if on || self.highlighted(PRESET + i as u32) {
+                p.rect(r, if on { SELECTED_BG } else { HOVER }, 0.);
+            }
+            rule(p, r.x, r.y, r.w);
+            rule(p, r.x, r.bottom(), r.w);
+            p.rect(Rect::new(r.x, y, 1., r.h), LINE, 0.);
+            if i == PRESETS.len() - 1 {
+                p.rect(Rect::new(r.right(), y, 1., r.h), LINE, 0.);
             }
             if on {
-                p.rect(Rect::new(r.right() - 28., y + 15., 11., 11.), LILAC, 6.);
+                p.rect(Rect::new(r.x, y, r.w, 2.), SELECTED, 0.);
+                p.check(r.right() - 31., y + 22., 12., SELECTED);
             }
-            label(p, name, r.x + 17., y + 59., 20., WHITE);
-            let mut token = ty(16.5);
-            while token.size > 12. && p.measure(subtitle, token, false) > r.w - 26. {
-                token.size -= 0.5;
+            label(p, name, r.x + 17., y + 34., 17., WHITE);
+            let description = fit(p, subtitle, r.w - 33., 14.);
+            label(p, &description, r.x + 17., y + 59., 14., SUB);
+            if rec {
+                label(p, "Recommended", r.x + 17., y + 83., 13., SUB);
             }
-            p.text(subtitle, r.x + 17., y + 88., token, SUB, false);
             if enabled {
                 p.hit(PRESET + i as u32, Part::Button, r);
                 self.mark(p, PRESET + i as u32, r);
@@ -299,9 +310,8 @@ impl AppState {
     }
     pub fn paint(&mut self, spec: OutputSpec) -> Result<()> {
         let (w, h) = (spec.width, spec.height);
-        let s = (w as f32 / 1280.).min(h as f32 / 800.);
-        let (x, y) = ((w as f32 / s - 1280.) / 2., (h as f32 / s - 800.) / 2.);
-        self.background(w, h, s, x, y);
+        let (s, canvas_x, y) = viewport(spec);
+        self.background(w, h, s, canvas_x, y);
         self.seq += 1;
         self.animate = false;
         let mut packet = std::mem::take(&mut self.packet);
@@ -311,24 +321,18 @@ impl AppState {
         let mut p = Painter::new(&mut packet, &mut text);
         p.s = s;
         p.begin_slot(SLOT_MIDDLE);
-        if self.page != Page::Home {
-            p.rect(
-                Rect::new(0., 0., w as f32 / s, h as f32 / s),
-                BASE.with_alpha(if matches!(self.page, Page::Setup(_)) {
-                    155
-                } else {
-                    251
-                }),
-                0.,
-            );
-        }
-        let slide = self.spring(900, 19., 0., SPRING_PAGE);
+        let setup = matches!(self.page, Page::Setup(_));
+        let x = canvas_x + if setup { SIDEBAR_W * 0.5 } else { SIDEBAR_W };
+        let slide = self.spring(900, 14., 0., SPRING_PAGE);
         if let Page::Setup(n) = self.page {
             self.setup(&mut p, x + slide, y, n)
         } else {
-            self.header(&mut p, x, y);
+            self.sidebar(&mut p, canvas_x, y, h as f32 / s);
+            if self.external && self.page != Page::Home {
+                self.external_notice(&mut p, x, y);
+            }
             match self.page {
-                Page::Home => self.home(&mut p, x + slide, y),
+                Page::Home => self.home(&mut p, x, y),
                 Page::Graphics | Page::Display | Page::Controls | Page::Overlay => {
                     self.list(&mut p, x + slide, y)
                 }
@@ -350,7 +354,7 @@ impl AppState {
                 81.
             };
             let error = fit(&mut p, &error, 1186., 17.);
-            p.rect(Rect::new(x + 35., y + top, 1210., 30.), ALERT, 6.);
+            p.rect(Rect::new(x + 35., y + top, 1210., 30.), ALERT, 2.);
             p.text_center(&error, x + 640., y + top + 21., ty(17.), PINK);
         }
         if self.now() >= self.until {
@@ -359,7 +363,7 @@ impl AppState {
         if self.until > 0. || self.task.is_some() {
             let off = self.spring(901, 45., 0., SPRING_TOAST);
             let r = Rect::new(x + 350., y + 732. + off, 580., 54.);
-            boxy(&mut p, r, Rgba::hex(0x193846));
+            boxy(&mut p, r, Rgba::hex(0x25222b));
             let msg = if let Some(t) = &self.task {
                 let n = t.progress.load(Ordering::Relaxed);
                 if n == 0 {
@@ -394,26 +398,49 @@ impl AppState {
             .map_err(|e| anyhow::anyhow!("Packet {e:?}"))?;
         Ok(())
     }
-    fn header(&mut self, p: &mut Painter, x: f32, y: f32) {
-        p.rect(
-            Rect::new(0., 0., x * 2. + 1280., y + 80.),
-            BASE.with_alpha(249),
-            0.,
+    fn sidebar(&mut self, p: &mut Painter, x: f32, y: f32, height: f32) {
+        let right = x + SIDEBAR_W;
+        p.rect(Rect::new(0., 0., right, height), SIDEBAR, 0.);
+        p.rect(Rect::new(right - 1., 0., 1., height), LINE, 0.);
+        p.rect(Rect::new(x + 15., y + 25., 35., 35.), HOVER, 7.);
+        icon(p, MARK, x + 23., y + 33., WHITE);
+        label(p, "Larp-Purple", x + 58., y + 49., 17., WHITE);
+        rule(p, x + 16., y + 88., 144.);
+        let chapter = y + VIEW_H - 46.;
+        rule(p, x + 16., chapter - 21., 144.);
+        label(
+            p,
+            concat!("Launcher ", env!("CARGO_PKG_VERSION")),
+            x + 19.,
+            chapter,
+            13.,
+            SUB,
         );
-        let badge = Rect::new(x + 47., y + 25., 46., 30.);
-        p.gradient(badge, GRAD, 45., 8.);
-        p.text_center("LP", badge.x + badge.w * 0.5, y + 47., ty(14.), DARK);
-        label(p, "Larp-Purple", badge.right() + 11., y + 48., 20., WHITE);
         if matches!(self.page, Page::Launching | Page::Crash) {
             return;
         }
         let current = self.page.tab();
-        for (i, (t, r)) in TABS.iter().zip(tab_rects(x, y)).enumerate() {
-            self.button(p, NAV + i as u32, r, t, current == Some(i))
+        for (i, (text, r)) in TABS.iter().zip(tab_rects(x, y)).enumerate() {
+            let id = NAV + i as u32;
+            let active = current == Some(i);
+            if active || self.highlighted(id) {
+                p.rect(r, if active { SELECTED_BG } else { HOVER }, 5.);
+            }
+            let color = if active { WHITE } else { SUB };
+            icon(p, NAV_ICONS[i], r.x + 10., r.y + 14., color);
+            label(p, text, r.x + 35., r.y + 28., 14., color);
+            p.hit(id, Part::Button, r);
+            self.mark(p, id, r);
+            if active {
+                p.rect(tab_indicator(r), SELECTED, 1.);
+            }
         }
-        if self.external && self.page != Page::Home {
-            let r = Rect::new(x + 35., y + 82., 1210., 36.);
-            p.rect(r, ALERT, 8.);
+    }
+
+    fn external_notice(&mut self, p: &mut Painter, x: f32, y: f32) {
+        {
+            let r = Rect::new(x + 48., y + 72., 1184., 36.);
+            p.rect(r, ALERT, 2.);
             label(
                 p,
                 "lmb.toml changed outside the launcher",
@@ -439,16 +466,12 @@ impl AppState {
         }
     }
     fn banner_strip(&mut self, p: &mut Painter, r: Rect, b: &Banner) {
-        p.rect(r, if b.alert { ALERT } else { Rgba::hex(0x173040) }, 10.);
+        p.rect(r, if b.alert { ALERT } else { PANEL }, 2.);
         p.border(
             r,
-            if b.alert {
-                PINK.alpha(0.5)
-            } else {
-                LILAC.alpha(0.4)
-            },
+            if b.alert { PINK.alpha(0.5) } else { LINE },
             1.,
-            10.,
+            2.,
             None,
         );
         let mut right = r.right() - 4.;
@@ -486,21 +509,50 @@ impl AppState {
         format!("{name}{custom}")
     }
     fn home(&mut self, p: &mut Painter, x: f32, y: f32) {
-        if !self.logo_art {
-            label(p, "Larp-Purple", x + 48., y + 210., 46., WHITE);
-            label(p, "Launcher", x + 48., y + 274., 57., PINK);
-        }
-        self.button(p, PLAY, Rect::new(x + 48., y + 318., 304., 72.), "PLAY", false);
-        let sub = fit(p, &self.subtitle(), 560., 17.);
-        label(p, &sub, x + 50., y + 420., 17., SUB);
-        if let Some(game) = &self.game {
-            let name = game
-                .parent()
-                .and_then(|d| d.file_name())
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            let t = fit(p, &name, 560., 15.);
-            label(p, &t, x + 50., y + 448., 15., SUB.alpha(0.7));
+        label(p, "Home", x + 48., y + 59., 27., WHITE);
+        let hero = Rect::new(x + HERO.x, y + HERO.y, HERO.w, HERO.h);
+        p.border(hero, LINE, 1., 0., None);
+        let left = hero.x + 32.;
+        label(p, "Game installation", left, hero.y + 64., 16., WHITE);
+        let name = self
+            .game
+            .as_ref()
+            .and_then(|exe| exe.parent())
+            .and_then(|dir| dir.file_name())
+            .map(|name| name.to_string_lossy())
+            .unwrap_or_else(|| "No game selected".into());
+        let name = fit(p, &name, 530., 43.);
+        label(p, &name, left, hero.y + 119., 43., WHITE);
+        let sub = fit(p, &self.subtitle(), 530., 17.);
+        label(p, &sub, left, hero.y + 153., 17., WHITE);
+        self.button(
+            p,
+            PLAY,
+            Rect::new(left, hero.y + 185., 158., 49.),
+            "Play",
+            false,
+        );
+        let game = if self.game.is_some() {
+            "Change game"
+        } else {
+            "Choose game"
+        };
+        let steam = if self.installed {
+            "In Steam · Add again"
+        } else {
+            "Add to Steam"
+        };
+        let mut next = left + 170.;
+        for (id, text) in [(GAME, game), (STEAM, steam)] {
+            let width = p.measure(text, ty(16.), false) + 30.;
+            self.button(
+                p,
+                id,
+                Rect::new(next, hero.y + 188., width, 43.),
+                text,
+                false,
+            );
+            next += width + 8.;
         }
         let mut slot = 0.;
         for b in self.banners() {
@@ -514,50 +566,54 @@ impl AppState {
             }
             self.banner_strip(
                 p,
-                Rect::new(x + 640., y + 92. + slot * 44., 592., 38. + (rows - 1.) * 24.),
+                Rect::new(
+                    hero.right() - 608.,
+                    hero.y + 12. + slot * 44.,
+                    596.,
+                    38. + (rows - 1.) * 24.,
+                ),
                 &b,
             );
             slot += rows;
         }
-        self.health_panel(p, Rect::new(x + 640., y + 230., 592., 280.));
-        label(p, "Quality preset", x + 48., y + 531., 17., SUB);
-        let enabled = self.writable();
-        self.cards(p, x + 48., y + 551., enabled);
-        let mut left = x + 48.;
-        let game = if self.game.is_some() {
-            "Change game"
-        } else {
-            "Choose game"
-        };
-        let steam = if self.installed {
-            "In Steam · Add again"
-        } else {
-            "Add to Steam"
-        };
-        let mut chips = vec![
-            (GAME, game.to_string(), false),
-            (STEAM, steam.to_string(), false),
-        ];
+        label(p, "Quality preset", x + 48., y + 441., 21., WHITE);
+        self.cards(p, x + 48., y + 456., self.writable());
+        rule(p, x + 48., y + 588., 568.);
+        label(p, "Hardware", x + 48., y + 620., 19., WHITE);
+        for ((key, value), (offset, width)) in
+            self.hardware()
+                .iter()
+                .zip([(0., 216.), (230., 126.), (370., 198.)])
+        {
+            let left = x + 48. + offset;
+            label(p, key, left, y + 660., 13., SUB);
+            let value = fit(p, value, width, 15.);
+            label(p, &value, left, y + 686., 15., WHITE);
+        }
         if let Some(clean) = self.cleanup.label(true) {
             let armed = self.cleanup.armed();
-            chips.push((if armed { CONFIRM_CLEAN } else { CLEAN }, clean, armed));
+            let id = if armed { CONFIRM_CLEAN } else { CLEAN };
+            let width = (p.measure(&clean, ty(16.), false) + 36.).min(568.);
+            self.button(
+                p,
+                id,
+                Rect::new(x + 48., y + 712., width, 43.),
+                &clean,
+                armed,
+            );
         }
-        for (id, text, active) in chips {
-            let bw = (p.measure(&text, ty(16.), false) + 36.).min(520.);
-            self.button(p, id, Rect::new(left, y + 682., bw, 44.), &text, active);
-            left += bw + 12.;
-        }
+        self.health_panel(p, Rect::new(x + 640., y + 588., 592., 200.));
     }
     fn health_panel(&mut self, p: &mut Painter, r: Rect) {
-        boxy(p, r, PANEL.with_alpha(235));
-        label(p, "System health", r.x + 20., r.y + 34., 19., WHITE);
+        rule(p, r.x, r.y, r.w);
+        label(p, "System health", r.x, r.y + 32., 19., WHITE);
         let Some(report) = &self.health else {
             let t = if self.smoke {
                 "Health checks run when the launcher opens"
             } else {
                 "Checking your PC…"
             };
-            label(p, t, r.x + 20., r.y + 74., 16., SUB);
+            label(p, t, r.x, r.y + 61., 15., SUB);
             return;
         };
         let mut checks: Vec<_> = report.checks.clone();
@@ -571,22 +627,22 @@ impl AppState {
             .filter(|c| c.severity != HealthSeverity::Ok)
             .count();
         let (pill, color) = match issues {
-            0 => ("All good".to_string(), LILAC),
+            0 => ("All good".to_string(), SUB),
             1 => ("1 issue".to_string(), AMBER),
             n => (format!("{n} issues"), AMBER),
         };
         let pw = p.measure(&pill, ty(14.), false) + 24.;
         let pr = Rect::new(r.right() - pw - 18., r.y + 14., pw, 28.);
-        p.rect(pr, color.alpha(0.2), 14.);
+        p.rect(pr, color.alpha(0.2), 2.);
         p.text_center(&pill, pr.x + pw * 0.5, pr.y + 20., ty(14.), color);
         for (i, c) in checks.iter().take(5).enumerate() {
-            let top = r.y + 58. + i as f32 * 44.;
+            let top = r.y + 42. + i as f32 * 30.;
             let dot = match c.severity {
                 HealthSeverity::Critical => PINK,
                 HealthSeverity::Warning => AMBER,
-                HealthSeverity::Ok => LILAC,
+                HealthSeverity::Ok => SUB,
             };
-            p.rect(Rect::new(r.x + 20., top + 12., 10., 10.), dot, 5.);
+            p.rect(Rect::new(r.x + 6., top + 8., 7., 7.), dot, 1.);
             let fix = match (c.id.as_str(), c.severity) {
                 (_, HealthSeverity::Ok) => None,
                 ("nvidia.shader_heap", _) => Some((HEAP, "Fix")),
@@ -595,14 +651,14 @@ impl AppState {
             };
             let room = if fix.is_some() { 390. } else { 530. };
             let t = fit(p, &c.title, room, 15.);
-            label(p, &t, r.x + 40., top + 21., 15., WHITE);
+            label(p, &t, r.x + 23., top + 13., 14., WHITE);
             let d = fit(p, &c.detail, room, 13.);
-            p.text(&d, r.x + 40., top + 39., ty(13.), SUB, false);
+            p.text(&d, r.x + 23., top + 28., ty(13.), SUB, false);
             if let Some((id, text)) = fix {
                 self.button(
                     p,
                     id,
-                    Rect::new(r.right() - 150., top + 4., 132., 34.),
+                    Rect::new(r.right() - 150., top + 1., 132., 28.),
                     text,
                     false,
                 );
@@ -642,11 +698,11 @@ impl AppState {
     }
     fn setup(&mut self, p: &mut Painter, x: f32, y: f32, n: u8) {
         let left = x + 96.;
-        label(p, "LARP-PURPLE · SETUP", left, y + 113., 17., PINK);
+        label(p, "Larp-Purple setup", left, y + 113., 17., SUB);
         for i in 0..3 {
             p.rect(
                 Rect::new(left + i as f32 * 83., y + 145., 73., 5.),
-                if i < n { LILAC } else { LINE },
+                if i < n { SELECTED } else { LINE },
                 3.,
             );
         }
@@ -658,7 +714,7 @@ impl AppState {
         self.button(p, BACK, Rect::new(left, y + 690., 150., 56.), back, false);
         match n {
             1 => {
-                label(p, "Choose your game", left, y + 210., 40., WHITE);
+                label(p, "Choose your game", left, y + 210., 28., WHITE);
                 for (i, (k, v)) in self.hardware().iter().enumerate() {
                     let hx = left + i as f32 * 362.;
                     label(p, k, hx, y + 252., 12., SUB);
@@ -674,10 +730,10 @@ impl AppState {
                 for (i, dir) in titles.iter().take(3).enumerate() {
                     let r = Rect::new(left, y + 300. + i as f32 * 78., 1088., 66.);
                     let on = current.as_deref() == Some(dir.as_path());
-                    p.rect(r, if on { Rgba::hex(0x14353e) } else { PANEL }, 14.);
+                    p.rect(r, if on { Rgba::hex(0x3a2e49) } else { PANEL }, 2.);
                     p.border(
                         r,
-                        if on { LILAC } else { LINE },
+                        if on { SELECTED } else { LINE },
                         if on { 2. } else { 1. },
                         14.,
                         None,
@@ -718,7 +774,7 @@ impl AppState {
                 );
                 if let Some(dir) = current.filter(|c| !titles.contains(c)) {
                     let t = fit(p, &format!("Selected · {}", dir.display()), 820., 15.);
-                    label(p, &t, left + 260., by + 32., 15., LILAC);
+                    label(p, &t, left + 260., by + 32., 15., SELECTED);
                 }
                 self.button(
                     p,
@@ -729,7 +785,7 @@ impl AppState {
                 );
             }
             2 => {
-                label(p, "Pick a quality preset", left, y + 210., 40., WHITE);
+                label(p, "Pick a quality preset", left, y + 210., 28., WHITE);
                 let gb = self
                     .hw
                     .dedicated_mib
@@ -763,7 +819,7 @@ impl AppState {
                 );
             }
             _ => {
-                label(p, "Ready to play", left, y + 210., 40., WHITE);
+                label(p, "Ready to play", left, y + 210., 28., WHITE);
                 let sub = fit(p, &self.subtitle(), 1000., 18.);
                 label(p, &sub, left, y + 256., 18., SUB);
                 if !self.steam.is_empty() && !self.installed {
@@ -812,11 +868,16 @@ impl AppState {
         if self.page == Page::Overlay {
             self.back(p, x, y, title);
         } else {
-            label(p, title, x + LIST_X, y + 140., 30., WHITE);
+            label(p, title, x + LIST_X, y + 65., 29., WHITE);
         }
+        let list_top = if self.page == Page::Overlay {
+            LIST_TOP + 48.
+        } else {
+            LIST_TOP
+        };
         let items = self.items();
         let total: f32 = items.iter().map(|i| Self::item_height(*i)).sum();
-        let view = LIST_BOTTOM - LIST_TOP;
+        let view = LIST_BOTTOM - list_top;
         self.scroll_max = (total - view).max(0.);
         if std::mem::take(&mut self.reveal) {
             let mut top = 0.;
@@ -842,12 +903,12 @@ impl AppState {
         self.scroll = self.scroll.clamp(0., self.scroll_max);
         let target = self.scroll;
         let sc = self.spring(902, target, target, SPRING_GENTLE);
-        let clip = Rect::new(x + LIST_X - 8., y + LIST_TOP, LIST_W + 16., view);
+        let clip = Rect::new(x + LIST_X - 8., y + list_top, LIST_W + 16., view);
         p.push_clip(clip);
-        let mut top = y + LIST_TOP - sc;
+        let mut top = y + list_top - sc;
         for item in items {
             let hh = Self::item_height(item);
-            if top + hh >= y + LIST_TOP && top <= y + LIST_BOTTOM {
+            if top + hh >= y + list_top && top <= y + LIST_BOTTOM {
                 match item {
                     Item::Head(section) => self.section_head(p, x, top, section),
                     Item::Row(i) => self.row(p, x, top, i),
@@ -861,7 +922,7 @@ impl AppState {
             let bar = view * view / (view + self.scroll_max);
             let at = (view - bar) * (sc / self.scroll_max).clamp(0., 1.);
             p.rect(
-                Rect::new(x + LIST_X + LIST_W + 10., y + LIST_TOP + at, 4., bar),
+                Rect::new(x + LIST_X + LIST_W + 10., y + list_top + at, 4., bar),
                 LINE,
                 2.,
             );
@@ -870,11 +931,12 @@ impl AppState {
     }
     fn section_head(&mut self, p: &mut Painter, x: f32, top: f32, section: Section) {
         if section != Section::Advanced {
-            label(p, section.title(), x + LIST_X + 4., top + 30., 17., PINK);
+            label(p, section.title(), x + LIST_X + 4., top + 30., 16., SUB);
             return;
         }
         let r = Rect::new(x + LIST_X, top + 4., LIST_W, HEAD_H - 8.);
-        p.rect(r, PANEL.with_alpha(200), 10.);
+        p.rect(r, PANEL, 0.);
+        rule(p, r.x, r.y, r.w);
         let (w, h, shape) = if self.advanced {
             (12., 8., Shape::TriangleDown)
         } else {
@@ -883,22 +945,15 @@ impl AppState {
         p.shape(
             Rect::new(r.x + 20. - w * 0.5, r.y + 18. - h * 0.5, w, h),
             shape,
-            PINK,
+            SUB,
         );
-        label(
-            p,
-            section.title(),
-            r.x + 34.,
-            r.y + 25.,
-            17.,
-            PINK,
-        );
+        label(p, section.title(), r.x + 34., r.y + 25., 17., WHITE);
         let n = self.advanced_changes();
         if n > 0 {
             let badge = format!("{n} changed");
             let bw = p.measure(&badge, ty(13.), false) + 20.;
             let br = Rect::new(r.right() - bw - 12., r.y + 6., bw, 24.);
-            p.rect(br, AMBER.alpha(0.22), 12.);
+            p.rect(br, AMBER.alpha(0.22), 2.);
             p.text_center(&badge, br.x + bw * 0.5, br.y + 17., ty(13.), AMBER);
         }
         p.hit(ADV_TOGGLE, Part::Button, r);
@@ -906,8 +961,8 @@ impl AppState {
     }
     fn warp(&mut self, p: &mut Painter, x: f32, top: f32) {
         let r = Rect::new(x + LIST_X, top + 4., LIST_W, WARP_H - 10.);
-        p.rect(r, ALERT, 12.);
-        p.border(r, PINK.alpha(0.6), 1., 12., None);
+        p.rect(r, ALERT, 2.);
+        p.border(r, PINK.alpha(0.6), 1., 2., None);
         label(
             p,
             "Frame Warp conflicts with frame generation",
@@ -940,18 +995,17 @@ impl AppState {
         let r = Rect::new(x + LIST_X, top, LIST_W, ROW_H);
         let enabled = self.enabled(i);
         let a = if enabled { 1. } else { 0.42 };
-        p.rect(
-            r,
-            PANEL.with_alpha(if self.highlighted(id) { 255 } else { 220 }),
-            12.,
-        );
+        if self.highlighted(id) {
+            p.rect(r, PANEL, 0.);
+        }
+        rule(p, r.x, r.bottom(), r.w);
         let t = fit(p, row.title, 380., 17.);
-        label(p, &t, r.x + 18., r.y + 37., 17., WHITE.alpha(a));
+        label(p, &t, r.x + 18., r.y + 31., 17., WHITE.alpha(a));
         if !enabled {
             p.hit(id, Part::Label, r);
             self.mark(p, id, r);
             let v = fit(p, &self.value_label(i), 300., 16.);
-            p.text_right(&v, r.right() - 20., r.y + 37., ty(16.), SUB.alpha(a), false);
+            p.text_right(&v, r.right() - 20., r.y + 31., ty(16.), SUB.alpha(a), false);
             return;
         }
         let typing = self
@@ -963,18 +1017,18 @@ impl AppState {
             Kind::Toggle => {
                 let on = (row.get)(&self.cfg) == "on";
                 p.hit(id, Part::Toggle, r);
-                self.toggle(p, id, r.right() - 74., r.y + 15., on);
+                self.toggle(p, id, r.right() - 74., r.y + 10., on);
             }
             Kind::Slider { min, max, .. } => {
                 let raw = (row.get)(&self.cfg);
                 let v = raw.parse::<i32>().unwrap_or(min);
-                let track = Rect::new(r.right() - 330., r.y + 27., 200., 6.);
+                let track = Rect::new(r.right() - 330., r.y + 22., 200., 6.);
                 let f = ((v - min) as f32 / (max - min).max(1) as f32).clamp(0., 1.);
                 p.hit(id, Part::Row, r);
                 p.rect(track, LINE, 3.);
-                p.rect(Rect::new(track.x, track.y, track.w * f, 6.), LILAC, 3.);
+                p.rect(Rect::new(track.x, track.y, track.w * f, 6.), SELECTED, 3.);
                 p.rect(
-                    Rect::new(track.x + track.w * f - 9., r.y + 21., 18., 18.),
+                    Rect::new(track.x + track.w * f - 9., r.y + 16., 18., 18.),
                     WHITE,
                     9.,
                 );
@@ -982,7 +1036,7 @@ impl AppState {
                 p.text_right(
                     &row.label(&raw),
                     r.right() - 20.,
-                    r.y + 37.,
+                    r.y + 31.,
                     ty(16.),
                     WHITE,
                     true,
@@ -996,17 +1050,17 @@ impl AppState {
                         if v.is_empty() { "None".into() } else { v }
                     }
                 };
-                let field = Rect::new(r.right() - 340., r.y + 10., 320., 40.);
-                p.rect(field, BASE, 8.);
+                let field = Rect::new(r.right() - 340., r.y + 7., 320., 36.);
+                p.rect(field, PANEL, 2.);
                 p.border(
                     field,
-                    if typing.is_some() { LILAC } else { LINE },
+                    if typing.is_some() { SELECTED } else { LINE },
                     1.,
-                    8.,
+                    2.,
                     None,
                 );
                 let v = fit(p, &shown, 296., 15.);
-                label(p, &v, field.x + 12., field.y + 27., 15., WHITE);
+                label(p, &v, field.x + 12., field.y + 24., 15., WHITE);
                 p.hit(id, Part::Row, r);
                 p.hit(id, Part::Value, field);
             }
@@ -1016,17 +1070,25 @@ impl AppState {
                     None => self.value_label(i),
                 };
                 p.hit(id, Part::Row, r);
-                let left = Rect::new(r.right() - 330., r.y + 10., 40., 40.);
-                let right = Rect::new(r.right() - 56., r.y + 10., 40., 40.);
-                p.shape(left.inset(13., 12.), Shape::TriangleLeft, SUB);
-                p.shape(right.inset(13., 12.), Shape::TriangleRight, SUB);
+                let left = Rect::new(r.right() - 330., r.y + 5., 40., 40.);
+                let right = Rect::new(r.right() - 56., r.y + 5., 40., 40.);
+                for control in [left, right] {
+                    let face = control.inset(4., 5.);
+                    p.rect(face, PANEL, 4.);
+                    p.border(face, LINE, 1., 4., None);
+                }
+                let lx = left.x + 19.;
+                let cy = left.y + 20.;
+                p.segment([lx + 3., cy - 4.], [lx - 1., cy], 1.5, SUB);
+                p.segment([lx - 1., cy], [lx + 3., cy + 4.], 1.5, SUB);
+                icon(p, CHEVRON, right.x + 11., right.y + 11., SUB);
                 let v = fit(p, &shown, 220., 16.);
                 p.text_center(
                     &v,
                     r.right() - 173.,
-                    r.y + 37.,
+                    r.y + 31.,
                     ty(16.),
-                    if typing.is_some() { LILAC } else { WHITE },
+                    if typing.is_some() { SELECTED } else { WHITE },
                 );
                 p.hit(id, Part::StepLeft, left);
                 p.hit(id, Part::StepRight, right);
@@ -1040,8 +1102,14 @@ impl AppState {
         } else {
             self.focus
         };
-        let r = Rect::new(x + SIDE_X, y + LIST_TOP + 22., SIDE_W, 240.);
-        boxy(p, r, PANEL.with_alpha(235));
+        let top = if self.page == Page::Overlay {
+            LIST_TOP + 48.
+        } else {
+            LIST_TOP
+        };
+        let r = Rect::new(x + SIDE_X, y + top, SIDE_W, 150.);
+        p.rect(r, PANEL, 7.);
+        p.border(r, LINE, 1., 7., None);
         let row = (ROW..TITLE)
             .contains(&focus)
             .then(|| (focus - ROW) as usize)
@@ -1080,7 +1148,7 @@ impl AppState {
             let color = match guard.severity {
                 frontier::GuardrailSeverity::Conflict => PINK,
                 frontier::GuardrailSeverity::Warning => AMBER,
-                frontier::GuardrailSeverity::Info => LILAC,
+                frontier::GuardrailSeverity::Info => SUB,
             };
             let width = SIDE_W - 32.;
             let title_type = TypeToken {
@@ -1099,8 +1167,8 @@ impl AppState {
                 break;
             }
             let gr = Rect::new(x + SIDE_X, top, SIDE_W, height);
-            p.rect(gr, PANEL.with_alpha(235), 12.);
-            p.border(gr, color.alpha(0.5), 1., 12., None);
+            p.rect(gr, PANEL.with_alpha(235), 2.);
+            p.border(gr, color.alpha(0.5), 1., 2., None);
             let left = gr.x + 16.;
             p.wrap(&guard.title, left, top + 25., width, title_type, color);
             p.wrap(
@@ -1123,21 +1191,21 @@ impl AppState {
             top += height + 10.;
         }
     }
-    fn tile(&mut self, p: &mut Painter, id: u32, r: Rect, title: &str, sub: &str) {
-        p.rect(
-            r,
-            if self.highlighted(id) {
-                Rgba::hex(0x2a2542)
-            } else {
-                PANEL.with_alpha(235)
-            },
-            16.,
-        );
-        p.border(r, LINE, 1., 16., None);
-        let t = fit(p, title, r.w - 110., 19.);
-        label(p, &t, r.x + 20., r.y + 40., 19., WHITE);
-        let s = fit(p, sub, r.w - 40., 14.);
-        p.text(&s, r.x + 20., r.y + 70., ty(14.), SUB, false);
+    fn tool_row(&mut self, p: &mut Painter, id: u32, r: Rect, title: &str, detail: &str) {
+        if self.highlighted(id) {
+            p.rect(r, PANEL, 0.);
+        }
+        rule(p, r.x, r.bottom(), r.w);
+        let reserve = if id == INCLUDE_SAVE { 80. } else { 40. };
+        let title = fit(p, title, r.w - reserve, 17.);
+        let detail = fit(p, detail, r.w - reserve, 14.);
+        label(p, &title, r.x + 8., r.y + 24., 17., WHITE);
+        label(p, &detail, r.x + 8., r.y + 46., 14., SUB);
+        if id == INCLUDE_SAVE {
+            self.toggle(p, id, r.right() - 60., r.y + 14., self.include_save);
+        } else {
+            icon(p, CHEVRON, r.right() - 25., r.y + 18., SUB);
+        }
         p.hit(id, Part::Button, r);
         self.mark(p, id, r);
     }
@@ -1161,8 +1229,7 @@ impl AppState {
         }
     }
     fn tools(&mut self, p: &mut Painter, x: f32, y: f32) {
-        label(p, "Tools", x + 48., y + 140., 30., WHITE);
-        let cache = self.cache_dir().display().to_string();
+        label(p, "Tools", x + 48., y + 65., 29., WHITE);
         let overrides = self.cfg.overrides.len();
         let steam = if self.installed {
             "Already in Steam · Add again".to_string()
@@ -1176,61 +1243,84 @@ impl AppState {
         } else {
             "Zip of logs for a bug report"
         };
-        let tiles: [(u32, &str, String); 12] = [
-            (SHADERS, "Shader cache", cache),
+        let groups: [(&str, [(u32, &str, String); 4]); 3] = [
             (
-                SAVES,
-                "Save manager",
-                "Import, back up and restore saves".into(),
-            ),
-            (HISTORY, "Snapshots", "Restore earlier settings".into()),
-            (
-                OVERLAY_PAGE,
-                "Overlay & UI",
-                "Performance overlay, HUD, updates".into(),
-            ),
-            (STEAM, "Add to Steam", steam),
-            (
-                DESKTOP,
-                "Desktop shortcut",
-                "Start the game from your desktop".into(),
-            ),
-            (HEAP, "NVIDIA shader heap", self.heap_line()),
-            (REPORT, "Bug report", report.into()),
-            (LOGS, "Open logs folder", "Launcher and game logs".into()),
-            (
-                LMB_FILE,
-                "Open lmb.toml",
-                "All launcher settings in one file".into(),
+                "Data",
+                [
+                    (
+                        SHADERS,
+                        "Shader cache",
+                        "Inspect cache location and cleanup".into(),
+                    ),
+                    (
+                        SAVES,
+                        "Save manager",
+                        "Import, back up and restore saves".into(),
+                    ),
+                    (HISTORY, "Snapshots", "Restore earlier settings".into()),
+                    (
+                        LMB_FILE,
+                        "Open lmb.toml",
+                        "Open the launcher settings file".into(),
+                    ),
+                ],
             ),
             (
-                OVERRIDES,
-                "Developer overrides",
-                format!("{overrides} active · edit [overrides] in lmb.toml"),
+                "Integration",
+                [
+                    (
+                        OVERLAY_PAGE,
+                        "Overlay & UI",
+                        "Performance overlay, HUD and updates".into(),
+                    ),
+                    (STEAM, "Add to Steam", steam),
+                    (
+                        DESKTOP,
+                        "Desktop shortcut",
+                        "Start the game from your desktop".into(),
+                    ),
+                    (
+                        OVERRIDES,
+                        "Developer overrides",
+                        format!("{overrides} active in lmb.toml"),
+                    ),
+                ],
             ),
             (
-                INCLUDE_SAVE,
-                "Include latest save",
-                "Attach your newest save to bug reports".into(),
+                "Diagnostics",
+                [
+                    (LOGS, "Open logs folder", "Launcher and game logs".into()),
+                    (REPORT, "Create problem report", report.into()),
+                    (
+                        INCLUDE_SAVE,
+                        "Include latest save",
+                        "Attach to the next report".into(),
+                    ),
+                    (HEAP, "NVIDIA shader heap", self.heap_line()),
+                ],
             ),
         ];
-        for (n, (id, title, sub)) in tiles.iter().enumerate() {
-            let (col, row) = ((n % 3) as f32, (n / 3) as f32);
-            let r = Rect::new(x + 48. + col * 398., y + 164. + row * 118., 382., 104.);
-            self.tile(p, *id, r, title, sub);
-            if *id == INCLUDE_SAVE {
-                let on = self.include_save;
-                self.toggle(p, INCLUDE_SAVE, r.right() - 76., r.y + 18., on);
+        for (col, (heading, entries)) in groups.iter().enumerate() {
+            let left = x + 48. + col as f32 * 398.;
+            p.rect(Rect::new(left, y + 111., 382., 302.), PANEL, 7.);
+            p.border(Rect::new(left, y + 111., 382., 302.), LINE, 1., 7., None);
+            label(p, heading, left + 16., y + 142., 18., WHITE);
+            rule(p, left + 8., y + 158., 366.);
+            for (row, (id, title, detail)) in entries.iter().enumerate() {
+                let r = Rect::new(left + 8., y + 159. + row as f32 * 63., 366., 62.);
+                self.tool_row(p, *id, r, title, detail);
             }
         }
-        let below = y + 164. + 4. * 118.;
+        let below = y + 430.;
         if self.steam.len() > 1 {
-            let name = format!(
-                "Steam account {} of {}",
-                self.account + 1,
-                self.steam.len()
+            let name = format!("Steam account {} of {}", self.account + 1, self.steam.len());
+            self.button(
+                p,
+                ACCOUNT,
+                Rect::new(x + 446., below + 56., 382., 44.),
+                &name,
+                false,
             );
-            self.button(p, ACCOUNT, Rect::new(x + 48., below, 300., 44.), &name, false);
         }
         self.consent(p, Rect::new(x + 446., below, 382., 46.));
         if let Some(path) = self.last_report.clone() {
@@ -1313,7 +1403,7 @@ impl AppState {
     }
     fn saves(&mut self, p: &mut Painter, x: f32, y: f32) {
         self.back(p, x, y, "Save manager");
-        label(p, "Found save folders", x + 48., y + 190., 17., PINK);
+        label(p, "Found save folders", x + 48., y + 190., 17., SUB);
         let sources = self.save_sources.clone();
         if sources.is_empty() {
             label(
@@ -1359,7 +1449,7 @@ impl AppState {
             "Import from folder…",
             false,
         );
-        label(p, "Backups", x + 48., mid + 90., 17., PINK);
+        label(p, "Backups", x + 48., mid + 90., 17., SUB);
         let backups = self.backups.clone();
         if backups.is_empty() {
             label(p, "No backups yet", x + 48., mid + 124., 16., SUB);
@@ -1404,7 +1494,7 @@ impl AppState {
                 r.x + 18.,
                 r.y + 26.,
                 15.,
-                LILAC,
+                SUB,
             );
             let summary = if snap.summary.is_empty() {
                 "Settings saved"
@@ -1422,7 +1512,13 @@ impl AppState {
             );
         }
         if self.offset > 0 {
-            self.button(p, PREV, Rect::new(x + 48., y + 668., 160., 44.), "Newer", false);
+            self.button(
+                p,
+                PREV,
+                Rect::new(x + 48., y + 668., 160., 44.),
+                "Newer",
+                false,
+            );
         }
         if self.offset + PAGE_SIZE < self.snapshots.len() {
             self.button(
@@ -1449,15 +1545,11 @@ impl AppState {
             ),
             None => ("Finishing".into(), Some(1.), String::new()),
         };
-        label(p, &phase, r.x + 40., r.y + 118., 19., LILAC);
+        label(p, &phase, r.x + 40., r.y + 118., 19., WHITE);
         let bar = Rect::new(r.x + 40., r.y + 150., r.w - 80., 12.);
-        p.rect(bar, LINE, 6.);
+        p.rect(bar, LINE, 2.);
         match fraction {
-            Some(f) => p.rect(
-                Rect::new(bar.x, bar.y, (bar.w * f).max(12.), 12.),
-                LILAC,
-                6.,
-            ),
+            Some(f) => p.rect(Rect::new(bar.x, bar.y, (bar.w * f).max(12.), 12.), SUB, 2.),
             None => {
                 let t = if self.reduced() {
                     0.35
@@ -1466,7 +1558,7 @@ impl AppState {
                     (self.now() * 0.6).fract() as f32
                 };
                 let w = bar.w * 0.25;
-                p.rect(Rect::new(bar.x + (bar.w - w) * t, bar.y, w, 12.), LILAC, 6.);
+                p.rect(Rect::new(bar.x + (bar.w - w) * t, bar.y, w, 12.), SUB, 2.);
             }
         }
         if let Some(f) = fraction {
@@ -1501,7 +1593,14 @@ impl AppState {
         let Some(diag) = self.crash.clone() else {
             return;
         };
-        label(p, "The game closed unexpectedly", x + 48., y + 134., 17., PINK);
+        label(
+            p,
+            "The game closed unexpectedly",
+            x + 48.,
+            y + 134.,
+            17.,
+            PINK,
+        );
         let t = fit(p, &diag.title, 1184., 32.);
         label(p, &t, x + 48., y + 180., 32., WHITE);
         label(

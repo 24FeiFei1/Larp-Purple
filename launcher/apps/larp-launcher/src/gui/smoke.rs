@@ -103,7 +103,8 @@ fn smoke(source: &Path, out: &Path) -> Result<String> {
         SPEC
     };
     let temp = tempfile::tempdir_in(out)?;
-    let root = temp.path();
+    let install = temp.path().join("Sample game");
+    let root = install.as_path();
     let art = std::env::var_os("LARP_SMOKE_ART")
         .map(PathBuf::from)
         .unwrap_or(core::state_dir()?.join("art"));
@@ -254,7 +255,7 @@ fn smoke(source: &Path, out: &Path) -> Result<String> {
     );
     drop(archive);
     drop(a);
-    let location = root.to_owned();
+    let location = temp.path().to_owned();
     temp.close()?;
     ensure!(!location.exists());
     Ok(result)

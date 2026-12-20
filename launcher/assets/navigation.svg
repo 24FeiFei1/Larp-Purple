@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 162 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <g id="MARK" transform="translate(0 0)">
+    <polyline points="2,2 2,16 15,16"/>
+    <polyline points="7,12 7,3 15,3 15,8 7,8"/>
+  </g>
+  <g id="HOME" transform="translate(24 0)">
+    <polyline points="2,8 9,2 16,8 16,16 2,16 2,8"/>
+    <polyline points="7,16 7,11 11,11 11,16"/>
+  </g>
+  <g id="GRAPHICS" transform="translate(48 0)">
+    <polyline points="2,16 16,16"/>
+    <polyline points="4,12 4,8"/>
+    <polyline points="9,12 9,3"/>
+    <polyline points="14,12 14,6"/>
+  </g>
+  <g id="DISPLAY" transform="translate(72 0)">
+    <polyline points="2,3 16,3 16,13 2,13 2,3"/>
+    <polyline points="9,13 9,16"/>
+    <polyline points="6,16 12,16"/>
+  </g>
+  <g id="CONTROLS" transform="translate(96 0)">
+    <polyline points="1,12 3,6 15,6 17,12 15,15 11,12 7,12 3,15 1,12"/>
+    <polyline points="4,9 8,9"/>
+    <polyline points="6,7 6,11"/>
+    <polyline points="12,9 14,9"/>
+  </g>
+  <g id="TOOLS" transform="translate(120 0)">
+    <polyline points="2,8 16,8 16,16 2,16 2,8"/>
+    <polyline points="6,8 6,4 12,4 12,8"/>
+    <polyline points="2,11 16,11"/>
+  </g>
+  <g id="CHEVRON" transform="translate(144 0)">
+    <polyline points="6,4 11,9 6,14"/>
+  </g>
+</svg>

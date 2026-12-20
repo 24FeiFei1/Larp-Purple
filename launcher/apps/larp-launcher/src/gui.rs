@@ -27,6 +27,7 @@ use std::{
 mod desktop;
 mod launching;
 mod legacy_cache;
+mod coast;
 mod paint;
 mod rows;
 pub mod smoke;

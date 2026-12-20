@@ -40,15 +40,13 @@ fn saved(a: &AppState) -> Result<LmbConfig> {
     store::load_lmb(&a.root)
 }
 
-fn pixel(a: &AppState, x: f32, y: f32) -> [u8; 4] {
-    let img = a.software();
-    let i = ((y as u32 * img.width + x as u32) * 4) as usize;
-    [img.rgba[i], img.rgba[i + 1], img.rgba[i + 2], img.rgba[i + 3]]
-}
-
 fn tab_active(a: &AppState, i: usize) -> bool {
-    let r = paint::tab_rects(0., 0.)[i];
-    pixel(a, r.x + 8., r.y + r.h * 0.5) == [0xc6, 0xaf, 0xff, 0xff]
+    let (s, x, y) = paint::viewport(smoke::SPEC);
+    let r = paint::tab_indicator(paint::tab_rects(x, y)[i]).scaled(s).snapped();
+    a.packet.quads().iter().any(|q| {
+        q.rect == [r.x, r.y, r.right(), r.bottom()]
+            && q.colors()[0] == paint::SELECTED
+    })
 }
 
 struct Fake {
