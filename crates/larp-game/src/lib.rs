@@ -21,7 +21,7 @@ pub struct KnownBuild {
     pub key_prompts: prompts::HookOffsets,
     /// The script dispatch slot and pause Exit binding verified on build 1.0.2.1.
     pub has_native_pause_exit: bool,
-    /// Pipeline keys its draws and initial compute dispatches asked for in earlier runs.
+    /// Pipeline keys its draws asked for in earlier runs.
     pub seed_pipelines: seed_pipelines::SeedPipelines,
 }
 

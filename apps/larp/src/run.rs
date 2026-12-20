@@ -90,7 +90,7 @@ pub fn run(
     ));
     if let Some(build) = build {
         let seed = build.seed_pipelines;
-        larp_hle::modules::d3d12x::seed_pipelines(seed.drawn, seed.quads, seed.startup_compute);
+        larp_hle::modules::d3d12x::seed_pipelines(seed.drawn, seed.quads);
     }
     let images = cfg.cache_subdir("images")?;
     larp_hle::modules::d3d12x::use_shader_cache(cfg.cache_subdir("shaders")?, pipelines_dir(&cfg, &settings)?);
