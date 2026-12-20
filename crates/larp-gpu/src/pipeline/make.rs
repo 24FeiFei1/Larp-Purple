@@ -698,6 +698,7 @@ pub(super) fn failed(p: &Pending) -> bool {
 pub(crate) fn ready(p: &Arc<Pending>) -> Option<&HostPipeline> {
     let frame = crate::frame::current();
     if first_ask(p, frame) {
+        trace_compute_pipeline("first dispatch", p, None);
         if let Some(base) = &p.base {
             // The next start makes the variant with its pipeline ([`listed`]).
             super::created::note_quad(&base.key);
@@ -1398,8 +1399,16 @@ static SHARED: Mutex<Option<HashMap<PipelineKey, Arc<Pending>>>> = Mutex::new(No
 
 /// The one pipeline with `p`'s key.
 pub(crate) fn shared(p: Pending) -> Arc<Pending> {
+    shared_with_status(p).0
+}
+
+fn shared_with_status(p: Pending) -> (Arc<Pending>, bool) {
+    use std::collections::hash_map::Entry;
     let mut shared = SHARED.lock().unwrap_or_else(|e| e.into_inner());
-    shared.get_or_insert_with(HashMap::new).entry(PipelineKey::parse(p.key())).or_insert_with(|| Arc::new(p)).clone()
+    match shared.get_or_insert_with(HashMap::new).entry(PipelineKey::parse(p.key())) {
+        Entry::Occupied(entry) => (entry.get().clone(), true),
+        Entry::Vacant(entry) => (entry.insert(Arc::new(p)).clone(), false),
+    }
 }
 
 /// Hands `p` to the workers unless it is queued or made, or one of its
@@ -1570,9 +1579,98 @@ pub(crate) fn created(p: Pending) -> Arc<Pending> {
     static LISTED: std::sync::Once = std::sync::Once::new();
     LISTED.call_once(listed);
     CREATED[usize::from(p.computes())].fetch_add(1, Ordering::Relaxed);
-    let p = shared(p);
+    let (p, already_shared) = shared_with_status(p);
+    trace_compute_pipeline("title create", &p, Some(already_shared));
     queue(&p);
     p
+}
+
+/// Diagnostic state kept separate from the scheduling phase guard. Pipeline
+/// constructors also run on title jobs that do not share the hook's thread.
+struct PhaseTrace {
+    started: AtomicBool,
+    active: AtomicUsize,
+}
+
+impl PhaseTrace {
+    const fn new() -> Self {
+        Self { started: AtomicBool::new(false), active: AtomicUsize::new(0) }
+    }
+
+    fn enter(&self) -> PhaseTraceGuard<'_> {
+        self.active.fetch_add(1, Ordering::AcqRel);
+        self.started.store(true, Ordering::Release);
+        PhaseTraceGuard(self)
+    }
+
+    fn phase(&self) -> &'static str {
+        if self.active.load(Ordering::Acquire) != 0 {
+            "inside_original"
+        } else if self.started.load(Ordering::Acquire) {
+            "after_original"
+        } else {
+            "before_original"
+        }
+    }
+}
+
+struct PhaseTraceGuard<'a>(&'a PhaseTrace);
+
+impl Drop for PhaseTraceGuard<'_> {
+    fn drop(&mut self) {
+        self.0.active.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+static PHASE_TRACE: PhaseTrace = PhaseTrace::new();
+
+fn phase_trace_enabled() -> bool {
+    static ENABLED: OnceLock<bool> = OnceLock::new();
+    *ENABLED.get_or_init(|| std::env::var_os("LARP_TRACE_PHASE_PIPELINES").is_some_and(|value| value == "1"))
+}
+
+pub(super) fn trace_render_phase_build<T>(build: impl FnOnce() -> T) -> T {
+    if !phase_trace_enabled() {
+        return build();
+    }
+    let guard = PHASE_TRACE.enter();
+    let started = Instant::now();
+    tracing::info!(frame = crate::frame::current(), "pipeline phase trace: original begin");
+    let result = build();
+    drop(guard);
+    tracing::info!(
+        frame = crate::frame::current(),
+        ms = started.elapsed().as_millis() as u64,
+        "pipeline phase trace: original end"
+    );
+    result
+}
+
+fn trace_compute_pipeline(event: &'static str, p: &Pending, already_shared: Option<bool>) {
+    if !p.computes() || !phase_trace_enabled() {
+        return;
+    }
+    let queue_state = match p.queue_state.load(Ordering::Relaxed) {
+        NOT_QUEUED => "not_queued",
+        QUEUED => "queued",
+        REQUESTED => "requested",
+        MAKING => "making",
+        _ => "unknown",
+    };
+    tracing::info!(
+        event,
+        phase = PHASE_TRACE.phase(),
+        pso = %p.key(),
+        shader = %p.shaders[0].hash,
+        frame = crate::frame::current(),
+        queue_state,
+        already_shared,
+        finished = p.is_done(),
+        worker = p.maker.load(Ordering::Relaxed),
+        outstanding = WAITING.load(Ordering::Relaxed),
+        busy = making_now(),
+        "pipeline phase trace"
+    );
 }
 
 /// Queues every pipeline the list of earlier runs names
@@ -1629,7 +1727,8 @@ fn listed() {
                 without_shader += 1;
                 return;
             };
-            let p = shared(Pending::new(shaders, listed.intern_graphics(states)));
+            let (p, already_shared) = shared_with_status(Pending::new(shaders, listed.intern_graphics(states)));
+            trace_compute_pipeline("listed recipe", &p, Some(already_shared));
             queue(&p);
             queued += 1;
             if p.graphics.is_some() && with_variant.contains(p.key()) {
@@ -4488,6 +4587,32 @@ mod tests {
         assert!(!drains_left_out(PrewarmTier::Off, || unreachable!("off never asks for the background drain")));
         assert!(drains_left_out(PrewarmTier::Essential, || true));
         assert!(!drains_left_out(PrewarmTier::Fast, || false));
+    }
+
+    #[test]
+    fn phase_trace_covers_title_workers_and_overlapping_builds() {
+        let trace = PhaseTrace::new();
+        assert_eq!(trace.phase(), "before_original");
+        let first = trace.enter();
+        let second = trace.enter();
+        std::thread::scope(|scope| {
+            let worker = scope.spawn(|| trace.phase());
+            drop(first);
+            assert_eq!(worker.join().unwrap(), "inside_original");
+        });
+        assert_eq!(trace.phase(), "inside_original");
+        drop(second);
+        assert_eq!(trace.phase(), "after_original");
+    }
+
+    #[test]
+    fn pipeline_trace_distinguishes_a_new_recipe_from_a_shared_one() {
+        let recipe = || Arc::try_unwrap(pending("compute", "pipeline_phase_trace_shared_status")).ok().unwrap();
+        let (first, reused) = shared_with_status(recipe());
+        assert!(!reused);
+        let (second, reused) = shared_with_status(recipe());
+        assert!(reused);
+        assert!(Arc::ptr_eq(&first, &second));
     }
 
     #[test]

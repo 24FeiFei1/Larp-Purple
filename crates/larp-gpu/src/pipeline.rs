@@ -1671,6 +1671,12 @@ pub fn wait_until_all_made() {
     make::wait_until_all_made();
 }
 
+/// Marks the title call in opt-in diagnostics without entering the scheduler's
+/// phase-wait mode.
+pub fn trace_render_phase_build<T>(build: impl FnOnce() -> T) -> T {
+    make::trace_render_phase_build(build)
+}
+
 /// Before the host device is made (`blobs::prepare_host`).
 pub(crate) fn prepare_host() {
     blobs::prepare_host();
