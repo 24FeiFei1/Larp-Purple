@@ -147,5 +147,5 @@ footer { background: #19131e; border-top: 1px solid var(--line); }
   .metrics dt { font-size: .79rem; }
 }
 
-.no-preview .hero-content { flex: 0 1 47rem; padding: 1.25rem 0 1.5rem; }
+.no-preview .hero-content { flex: 0 1 auto; width: min(100%, 47rem); padding: 1.25rem 0 1.5rem; }
 .comparison { margin-block: 1rem; color: var(--muted); }
