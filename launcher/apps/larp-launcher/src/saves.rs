@@ -222,20 +222,15 @@ fn discover_save_sources_in(
 
     // 2. %LOCALAPPDATA% known runner locations
     if let Some(local) = local {
-        for sub in [
-            "larp",
-            "larp-more-better",
-            "LarpMoreBetter",
-            "larp-epoch3-frontier",
+        for (sub, label) in [
+            ("larp", "AppData (larp)"),
+            ("larp-more-better", "Previous installation (AppData)"),
+            ("LarpMoreBetter", "Previous installation (AppData)"),
+            ("larp-epoch3-frontier", "Previous installation (AppData)"),
         ] {
             let candidate = local.join(sub).join(format!("data/{title_id}/saves"));
             if candidate.is_dir() {
-                push_candidate(
-                    candidate,
-                    format!("AppData ({sub})"),
-                    &mut seen,
-                    &mut out,
-                );
+                push_candidate(candidate, label.to_owned(), &mut seen, &mut out);
             }
         }
     }
@@ -888,6 +883,30 @@ mod tests {
 
         import_saves(&root, TID, &found[0].path, true)?;
         assert_eq!(files(&root.join("data"))?, seeded(TID));
+        Ok(())
+    }
+
+    #[test]
+    fn legacy_appdata_saves_keep_their_paths_and_use_a_generic_label() -> Result<()> {
+        let d = tempfile::tempdir()?;
+        let root = fresh_root(d.path(), "current-install")?;
+        let local = d.path().join("AppData/Local");
+        let legacy_paths = ["larp-more-better", "LarpMoreBetter", "larp-epoch3-frontier"]
+            .map(|sub| local.join(sub).join("data").join(TID).join("saves"));
+        for path in &legacy_paths {
+            seed(path)?;
+        }
+
+        let found = discover_save_sources_in(&root, TID, &[], Some(&local))?;
+        assert_eq!(found.len(), legacy_paths.len());
+        for path in legacy_paths {
+            let source = found
+                .iter()
+                .find(|source| source.path == path)
+                .context("legacy source")?;
+            assert_eq!(source.label, "Previous installation (AppData)");
+            assert_eq!(source.slot_count, 2);
+        }
         Ok(())
     }
 
