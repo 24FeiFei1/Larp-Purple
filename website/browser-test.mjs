@@ -25,10 +25,6 @@ try {
     const css = await page.locator('link[rel="stylesheet"]').getAttribute("href");
     assert.match(css, /^\.\/style\.[a-f\d]{12}\.css$/);
     assert((await page.request.get(new URL(css, page.url()).href)).ok());
-    const featured = page.locator(".featured-launcher img");
-    if (await featured.count()) {
-      assert(await featured.evaluate(image => image.decode().then(() => image.naturalWidth > 0)));
-    }
     assert.equal(await page.getByRole("heading", { level: 1 }).innerText(), "Larp-Purple");
     const download = page.locator("[data-download]");
     assert.match(await download.getAttribute("href"),
@@ -36,9 +32,8 @@ try {
     const button = await download.boundingBox();
     assert(button && button.y + button.height <= (await page.evaluate(() => innerHeight)),
       "The Windows download should fit in the first viewport");
-    const details = page.locator(".package-details");
-    assert(await details.getByRole("link", { name: "SHA256SUMS.txt" }).isVisible());
-    await details.getByRole("link", { name: "Sistem gereksinimleri" }).click();
+    assert(await page.locator(".package-details").getByRole("link", { name: "SHA256SUMS.txt" }).isVisible());
+    await page.locator(".hero-content").getByRole("link", { name: "Sistem gereksinimleri" }).click();
     assert.equal(new URL(page.url()).hash, "#compatibility");
     const chart = page.getByRole("img", { name: "27 ölçüm aralığında ortalama FPS" });
     assert.equal(await chart.locator("circle").count(), 27);

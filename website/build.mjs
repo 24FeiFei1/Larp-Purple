@@ -34,19 +34,19 @@ const fps = [24.31, 25.05, 23.75, 25.71, 25.12, 25.83, 28.75, 30.73, 31.93, 31.3
 const axisY = value => 194 - value * 4.15;
 const points = fps.map((value, i) => [42 + 476 * i / (fps.length - 1), axisY(value)]);
 const line = points.map(([x, y]) => x + "," + y.toFixed(2)).join(" ");
-const anchors = ["installation", "launcher", "performance", "releases"];
+const anchors = ["compatibility", "installation", "performance", "releases"];
 const down = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg>';
 const arrow = '<span aria-hidden="true">↗</span>';
 
 function chart(t, lang) {
   return `<svg class="chart" viewBox="0 0 550 229" role="img" aria-labelledby="chart-title">
     <title id="chart-title">${t.chartLabel}</title>
-    <defs><linearGradient id="chart-fill" x2="0" y2="1"><stop stop-color="#9561bc" stop-opacity=".37"/><stop offset="1" stop-color="#9561bc" stop-opacity=".02"/></linearGradient></defs>
+    <defs><linearGradient id="chart-fill" x2="0" y2="1"><stop stop-color="#80d5cb" stop-opacity=".37"/><stop offset="1" stop-color="#80d5cb" stop-opacity=".02"/></linearGradient></defs>
     <text x="5" y="13">FPS</text>
-    ${[0, 10, 20, 30, 40].map(value => `<path d="M42 ${axisY(value)}H518" stroke="#ded3df"/><text x="30" y="${axisY(value) + 4}" text-anchor="end">${value}</text>`).join("")}
+    ${[0, 10, 20, 30, 40].map(value => `<path d="M42 ${axisY(value)}H518" stroke="#3e4947"/><text x="30" y="${axisY(value) + 4}" text-anchor="end">${value}</text>`).join("")}
     <polygon points="42,194 ${line} 518,194" fill="url(#chart-fill)"/>
-    <polyline points="${line}" stroke="#74429f" stroke-width="3" stroke-linejoin="round" fill="none"/>
-    ${points.map(([x, y], i) => `<circle cx="${x}" cy="${y.toFixed(2)}" r="3" fill="#74429f"><title>${i + 1} · ${fps[i].toLocaleString(lang, { maximumFractionDigits: 2 })} FPS</title></circle>`).join("")}
+    <polyline points="${line}" stroke="#80d5cb" stroke-width="3" stroke-linejoin="round" fill="none"/>
+    ${points.map(([x, y], i) => `<circle cx="${x}" cy="${y.toFixed(2)}" r="3" fill="#80d5cb"><title>${i + 1} · ${fps[i].toLocaleString(lang, { maximumFractionDigits: 2 })} FPS</title></circle>`).join("")}
     <text x="42" y="218">1</text><text x="280" y="218" text-anchor="middle">${t.window}</text><text x="518" y="218" text-anchor="end">${fps.length}</text>
   </svg>`;
 }
@@ -69,7 +69,7 @@ function page(lang) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111017">
+  <meta name="theme-color" content="#101414">
   <meta name="description" content="${t.description}">
   <title>Larp-Purple · Windows x64</title>
   <link rel="icon" href="${root}assets/mark.svg" type="image/svg+xml">
@@ -89,40 +89,43 @@ function page(lang) {
   <main id="main">
     <section class="hero" aria-labelledby="title">
       <div class="wrap product">
-        <div class="product-title">
-          <h1 id="title">Larp<span>-Purple</span></h1>
+        <div class="hero-content">
           <p class="label">${t.platform} <span aria-hidden="true">/</span> ${t.openSource}</p>
+          <h1 id="title">Larp<span>-Purple</span></h1>
+          <p class="hero-description">${t.description}</p>
+          <a class="text-link" href="#compatibility">${t.requirements} <span aria-hidden="true">↓</span></a>
         </div>
-        <div class="product-panel${launcherImages.length ? "" : " no-preview"}">
-          ${launcherImages.length ? `<a class="featured-launcher" href="#launcher"><img src="${escape(launcherImages[0].browser_download_url)}" alt="${t.imageCaption}" width="1280" height="800"><span>${t.viewLauncher} <span aria-hidden="true">↓</span></span></a>` : ""}
-          <div class="hero-content">
-            <p class="hero-description">${t.description}</p>
-            ${latest ? `<div class="release-data"><p><a href="${escape(latest.html_url)}">${escape(latest.tag_name)}</a> <span>· ${releaseStatus}</span></p><p>${packageKind}${packageSize ? ` · ${packageSize}` : ""}</p></div>` : ""}
-            <div class="hero-actions">
-              <a class="button" data-download href="${escape(packageLink)}">${download ? down + t.download : t.releases}</a>
-              <a class="text-link" href="#installation">${t.setupLink} <span aria-hidden="true">↓</span></a>
-            </div>
+        <div class="download-panel">
+          <h2>${t.packageTitle}</h2>
+          ${latest ? `<dl class="release-data">
+            <div><dt>${t.release}</dt><dd><a href="${escape(latest.html_url)}">${escape(latest.tag_name)}</a> · ${releaseStatus}</dd></div>
+            <div><dt>${t.packageLabel}</dt><dd>${packageKind}${packageSize ? ` · ${packageSize}` : ""}</dd></div>
+          </dl>` : ""}
+          <div class="hero-actions">
+            <a class="button" data-download href="${escape(packageLink)}">${download ? down + t.download : t.releases}</a>
+            <a class="text-link" href="#installation">${t.setupLink} <span aria-hidden="true">↓</span></a>
+          </div>
+          <div class="package-details">
+            <p>${latest ? (standalone ? t.standaloneNote : t.overlayNote) : t.gameFiles}</p>
+            ${checksumLink}
           </div>
         </div>
       </div>
     </section>
-    <div class="wrap package-details">
-      <p>${latest ? (standalone ? t.standaloneNote : t.overlayNote) : t.gameFiles}</p>
-      <a class="text-link" href="#compatibility">${t.requirements} <span aria-hidden="true">↓</span></a>
-      ${checksumLink}
-    </div>
 
-    <section class="wrap section" id="installation">
-      <div class="install-grid">
-        <div><h2>${t.install}</h2><ol class="steps">${steps.map(([title, detail]) => `<li><strong>${title}</strong><p>${detail}</p></li>`).join("")}</ol>
-          ${standalone ? `<a class="text-link" href="${redist}">${t.redist} ${arrow}</a>` : `<a class="text-link" href="${docs}/docs/releases.md#older-releases">${t.fullGuide} ${arrow}</a>`}
-          ${standalone ? `<a class="text-link" href="${docs}/docs/releases.md">${t.fullSetup} ${arrow}</a>` : ""}
-        </div>
-        <div id="compatibility"><h2>${t.requirements}</h2><dl class="specs">${t.specs.map(([name, description]) => `<div><dt>${name}</dt><dd>${description}</dd></div>`).join("")}</dl>
-          <a class="text-link" href="${docs}/COMPATIBILITY.md">${t.compatibility} ${arrow}</a>
-        </div>
-      </div>
-    </section>
+    <div class="wrap section install-grid">
+      <section id="compatibility">
+        <h2>${t.requirements}</h2>
+        <dl class="specs">${t.specs.map(([name, description]) => `<div><dt>${name}</dt><dd>${description}</dd></div>`).join("")}</dl>
+        <a class="text-link" href="${docs}/COMPATIBILITY.md">${t.compatibility} ${arrow}</a>
+      </section>
+      <section id="installation">
+        <h2>${t.install}</h2>
+        <ol class="steps">${steps.map(([title, detail]) => `<li><strong>${title}</strong><p>${detail}</p></li>`).join("")}</ol>
+        ${standalone ? `<a class="text-link" href="${redist}">${t.redist} ${arrow}</a>` : `<a class="text-link" href="${docs}/docs/releases.md#older-releases">${t.fullGuide} ${arrow}</a>`}
+        ${standalone ? `<a class="text-link" href="${docs}/docs/releases.md">${t.fullSetup} ${arrow}</a>` : ""}
+      </section>
+    </div>
 
     <section class="showcase" id="launcher">
       <div class="wrap section">
