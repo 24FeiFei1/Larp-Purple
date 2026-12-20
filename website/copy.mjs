@@ -31,7 +31,7 @@ export default {
       ["Kapasite", "Boş disk alanı, VRAM ve sistem belleği ihtiyacı oyuna ve ayarlara göre değişir."]
     ],
     steps: [
-      ["Önizleme için bir klasör hazırlayın", "Kayıtlarınızı yedekleyin. Bu paket, temiz bir larp-more-better 0.7.0-hotfix2 kurulumu gerektirir. Kurulumu ayrı bir klasöre kopyalayın."],
+      ["Önizleme için bir klasör hazırlayın", "Kayıtlarınızı yedekleyin. Pakete uygun 0.7.0-hotfix2 temel kurulumunu ayrı bir klasöre kopyalayın."],
       ["ZIP dosyasını indirin ve açın", "İndirdiğiniz dosyanın SHA-256 değerini yayımlanan değerle karşılaştırın, ardından ZIP dosyasını hazırladığınız klasöre açın."],
       ["Oyununuzu seçin", "larp-launcher.exe dosyasını açın. Oyunun .exe dosyasını veya MicrosoftGame.config dosyasını içeren klasörü seçin, bir grafik profili seçin ve Oyna’ya basın."]
     ],
@@ -41,7 +41,7 @@ export default {
       ["İlk açılışı yapın", "Oyunun kendi yükseltme ayarını kullanın, kare üretimini kapalı tutun ve Oyna’ya basın. Windows bir Visual C++ dosyasının eksik olduğunu bildirirse Microsoft’un x64 paketini kurun."]
     ],
     redist: "Microsoft Visual C++ (x64)",
-    fullGuide: "Kurulum ve geri alma kılavuzu",
+    fullGuide: "Arşivdeki kurulum adımları",
     compatibility: "Uyumluluk ve bilinen sınırlamalar",
     history: "Sürüm geçmişi",
     published: "Önizleme",
@@ -83,7 +83,7 @@ export default {
       ["Capacity", "Available disk space, VRAM and system memory needs vary by title and settings."]
     ],
     steps: [
-      ["Prepare a folder for the preview", "Back up your saves. This package requires a clean larp-more-better 0.7.0-hotfix2 installation. Copy it to a separate folder."],
+      ["Prepare a folder for the preview", "Back up your saves. Copy the matching 0.7.0-hotfix2 base into a separate folder."],
       ["Download and extract the ZIP", "Check the ZIP’s SHA-256 checksum against the published value, then extract it into the folder you prepared."],
       ["Choose your game", "Open larp-launcher.exe. Pick the folder containing your game’s .exe or MicrosoftGame.config file, choose a graphics preset and press Play."]
     ],
@@ -93,7 +93,7 @@ export default {
       ["Start the game", "Use the game’s own upscaler, leave frame generation off and press Play. If Windows reports a missing Visual C++ file, install Microsoft’s x64 package."]
     ],
     redist: "Microsoft Visual C++ (x64)",
-    fullGuide: "Installation and rollback guide",
+    fullGuide: "Archived setup instructions",
     compatibility: "Compatibility and known limitations",
     history: "Release history",
     published: "Preview",

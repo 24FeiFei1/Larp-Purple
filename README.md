@@ -4,7 +4,7 @@
 
 Larp-Purple runs compatible Xbox Series X|S games on Windows. Support and performance vary by game and PC. Use your own legally obtained game files.
 
-Larp-Purple is an independent open-source project based on [larp-more-better](https://git.gtahub.st/larp-more-better/larp-more-better) and CuddlyBlanket’s larp-frontier.
+Larp-Purple is an independent open-source project. [Upstream project credits](CREDITS.md).
 
 [Türkçe](README.tr.md) · [Project website](https://24feifei1.github.io/Larp-Purple/en/) · [Windows downloads](https://github.com/24FeiFei1/Larp-Purple/releases) · [Build and test](BUILDING.md) · [Benchmarks](BENCHMARKS.md) · [Compatibility](COMPATIBILITY.md) · [Changelog](CHANGELOG.md)
 
@@ -15,7 +15,7 @@ Larp-Purple is an independent open-source project based on [larp-more-better](ht
 Download the newest Windows ZIP from [GitHub Releases](https://github.com/24FeiFei1/Larp-Purple/releases). Back up your saves and check the ZIP against the release’s `SHA256SUMS.txt`.
 
 - **`-standalone.zip`**. Extract it into an empty folder.
-- **`-windows-x64.zip`**. Copy a clean larp-more-better 0.7.0-hotfix2 installation into a separate folder and extract the ZIP into that copy.
+- **`-windows-x64.zip`**. Copy the matching 0.7.0-hotfix2 base into a separate folder and extract the ZIP into that copy. [Archived setup instructions](docs/releases.md#older-releases).
 
 Open `larp-launcher.exe`, select the folder with your game’s executable or `MicrosoftGame.config`, and click **Play**. [System requirements and known issues](COMPATIBILITY.md) · [Full setup and rollback instructions](docs/releases.md).
 
