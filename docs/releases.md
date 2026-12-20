@@ -21,6 +21,8 @@ Running setup again verifies the existing DLL. If verification fails, the script
 
 The first launch can take longer while the graphics driver prepares pipelines. Keep **Fast** prewarm enabled and reuse the same installation folder on subsequent launches.
 
+On a cold cache, some titles continue compiling pipelines while their first scene loads. The window can appear black or report “Not Responding” during this step. Check `logs/prewarm-progress.json` in the installation folder. A rising `done` count shows ongoing compilation. Turning prewarm off still leaves pipelines the title needs on demand. If progress stops and the game stays unresponsive, keep `logs/play.log.err` and the progress file when reporting the issue.
+
 ## NVIDIA DLSS and Frame Generation
 
 The standalone ZIP includes SDL3. DLSS and NVIDIA Frame Generation need separate NVIDIA libraries. If you already have a compatible NVIDIA runtime, copy its `bin/streamline` and `bin/dlss` folders into this installation, keeping the accompanying notices. Keep the Streamline DLLs together. For DLSS Ray Reconstruction, `nvngx_dlssd.dll` must also be present.
