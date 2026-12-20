@@ -23,8 +23,16 @@ try {
     assert(response.ok());
     assert.equal(await page.locator("html").getAttribute("lang"), "tr");
     assert.equal(await page.getByRole("heading", { level: 1 }).innerText(), "Larp-Purple");
-    assert.match(await page.locator("[data-download]").getAttribute("href"),
+    const download = page.locator("[data-download]");
+    assert.match(await download.getAttribute("href"),
       /^https:\/\/github\.com\/24FeiFei1\/Larp-Purple\/releases\/download\/[^/]+\/Larp-Purple-[^/]+-windows-x64(?:-standalone)?\.zip$/);
+    const button = await download.boundingBox();
+    assert(button && button.y + button.height <= (await page.evaluate(() => innerHeight)),
+      "The Windows download should fit in the first viewport");
+    const details = page.locator(".package-details");
+    assert(await details.getByRole("link", { name: "SHA256SUMS.txt" }).isVisible());
+    await details.getByRole("link", { name: "Sistem gereksinimleri" }).click();
+    assert.equal(new URL(page.url()).hash, "#compatibility");
     const chart = page.getByRole("img", { name: "27 ölçüm aralığında ortalama FPS" });
     assert.equal(await chart.locator("circle").count(), 27);
     const photos = page.locator("img.capture");

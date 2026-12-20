@@ -14,11 +14,14 @@ const overlayFile = /^Larp-Purple-[\w.-]+-windows-x64\.zip$/i;
 const standaloneFile = /^Larp-Purple-[\w.-]+-windows-x64-standalone\.zip$/i;
 const latest = releases.find(release => asset(release, standaloneFile) || asset(release, overlayFile));
 const standalone = asset(latest, standaloneFile);
-const download = (standalone || asset(latest, overlayFile))?.browser_download_url;
+const packageAsset = standalone || asset(latest, overlayFile);
+const download = packageAsset?.browser_download_url;
 const checksum = asset(latest, /^SHA256SUMS\.txt$/)?.browser_download_url;
 const redist = "https://aka.ms/vc14/vc_redist.x64.exe";
-const launcherImages = releases.flatMap(release => release.assets)
-  .filter(item => /^launcher-[\w-]+\.(?:png|webp)$/i.test(item.name))
+const launcherImage = /^launcher-[\w-]+\.(?:png|webp)$/i;
+const galleryRelease = releases.find(release => release.assets.some(item => launcherImage.test(item.name)));
+const launcherImages = (galleryRelease?.assets ?? [])
+  .filter(item => launcherImage.test(item.name))
   .sort((a, b) => a.name.localeCompare(b.name));
 const escape = value => String(value).replace(/[&<>"']/g, char =>
   ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[char]);
@@ -30,7 +33,7 @@ const fps = [24.31, 25.05, 23.75, 25.71, 25.12, 25.83, 28.75, 30.73, 31.93, 31.3
 const axisY = value => 194 - value * 4.15;
 const points = fps.map((value, i) => [42 + 476 * i / (fps.length - 1), axisY(value)]);
 const line = points.map(([x, y]) => x + "," + y.toFixed(2)).join(" ");
-const anchors = ["performance", "launcher", "installation", "releases"];
+const anchors = ["installation", "launcher", "performance", "releases"];
 const down = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg>';
 const arrow = '<span aria-hidden="true">↗</span>';
 
@@ -51,7 +54,12 @@ function page(lang) {
   const t = copy[lang];
   const root = lang === "tr" ? "./" : "../";
   const switchUrl = lang === "tr" ? "./en/" : "../";
-  const tag = latest?.tag_name;
+  const packageKind = standalone ? t.standaloneLabel : t.overlayLabel;
+  const releaseStatus = latest?.prerelease ? t.published : t.release;
+  const packageSize = packageAsset?.size
+    ? new Intl.NumberFormat(lang, { style: "unit", unit: "megabyte", maximumFractionDigits: 1 }).format(packageAsset.size / 1_000_000)
+    : "";
+  const checksumLink = checksum ? `<a class="text-link" href="${escape(checksum)}">SHA256SUMS.txt ${arrow}</a>` : "";
   const steps = standalone ? t.standaloneSteps : t.steps;
   const packageLink = download || repo + "/releases";
   const logo = `<img src="${root}assets/mark.svg" alt="" width="33" height="33"> <span>Larp-Purple</span>`;
@@ -78,14 +86,41 @@ function page(lang) {
     </div>
   </header>
   <main id="main">
-    <section class="hero" aria-labelledby="title">
-      <img class="hero-image" src="${root}assets/nightfall.svg" fetchpriority="high" alt="" width="1600" height="950">
-      <div class="wrap hero-content">
-        <p class="label">${t.platform}</p>
+    <section class="wrap hero" aria-labelledby="title">
+      <div class="hero-content">
+        <p class="label">${t.platform} <span aria-hidden="true">/</span> ${t.openSource}</p>
         <h1 id="title">Larp<span>-Purple</span></h1>
         <p class="hero-description">${t.description}</p>
-        <a class="button" data-download href="${escape(packageLink)}">${download ? down + t.download : t.releases}</a>
-        <p class="release-label">${tag ? `<a href="${escape(latest.html_url)}">${escape(tag)}</a> <span>· ${latest.prerelease ? t.published : t.release} · <a href="#installation">${t.setupLink}</a></span>` : ""}</p>
+        <div class="hero-actions">
+          <a class="button" data-download href="${escape(packageLink)}">${download ? down + t.download : t.releases}</a>
+          <a class="text-link" href="#installation">${t.setupLink} <span aria-hidden="true">↓</span></a>
+        </div>
+        ${latest ? `<p class="package-summary"><a href="${escape(latest.html_url)}">${escape(latest.tag_name)}</a> · ${releaseStatus} · ${packageKind}${packageSize ? ` · ${packageSize}` : ""}</p>` : ""}
+      </div>
+      <div class="hero-art"><img class="hero-image" src="${root}assets/nightfall.svg" fetchpriority="high" alt="" width="1600" height="950"></div>
+    </section>
+    <div class="wrap package-details">
+      <p>${latest ? (standalone ? t.standaloneNote : t.overlayNote) : t.gameFiles}</p>
+      <a class="text-link" href="#compatibility">${t.requirements} <span aria-hidden="true">↓</span></a>
+      ${checksumLink}
+    </div>
+
+    <section class="wrap section" id="installation">
+      <div class="install-grid">
+        <div><h2>${t.install}</h2><ol class="steps">${steps.map(([title, detail]) => `<li><strong>${title}</strong><p>${detail}</p></li>`).join("")}</ol>
+          ${standalone ? `<a class="text-link" href="${redist}">${t.redist} ${arrow}</a>` : `<a class="text-link" href="${docs}/docs/releases.md#older-releases">${t.fullGuide} ${arrow}</a>`}
+          ${standalone ? `<a class="text-link" href="${docs}/docs/releases.md">${t.fullSetup} ${arrow}</a>` : ""}
+        </div>
+        <div id="compatibility"><h2>${t.requirements}</h2><dl class="specs">${t.specs.map(([name, description]) => `<div><dt>${name}</dt><dd>${description}</dd></div>`).join("")}</dl>
+          <a class="text-link" href="${docs}/COMPATIBILITY.md">${t.compatibility} ${arrow}</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="showcase" id="launcher">
+      <div class="wrap section">
+        <div class="show-heading"><h2>${t.launcher}</h2><p class="muted">${t.launchDescription}</p></div>
+        ${launcherImages.length ? `<div class="gallery">${launcherImages.map((image, i) => `<figure><a class="capture-link" href="${escape(image.browser_download_url)}"><img class="capture" src="${escape(image.browser_download_url)}" alt="${t.imageCaption} ${i + 1}" width="1280" height="800" loading="lazy"></a></figure>`).join("")}</div><p class="capture-note">${t.captureNote} · <a href="${escape(galleryRelease.html_url)}">${escape(galleryRelease.tag_name)}</a></p>` : `<a class="text-link" href="${repo}/tree/main/launcher">${t.imagePending} ${arrow}</a>`}
       </div>
     </section>
 
@@ -101,25 +136,6 @@ function page(lang) {
           <p class="conditions">${t.settings}<br>${t.scene}</p>
           <p class="muted">${t.chartCaption}</p>
           <a class="text-link" href="${docs}/BENCHMARKS.md">${t.method} ${arrow}</a>
-        </div>
-      </div>
-    </section>
-
-    <section class="showcase" id="launcher">
-      <div class="wrap section">
-        <div class="show-heading"><h2>${t.launcher}</h2><p class="muted">${t.launchDescription}</p></div>
-        ${launcherImages.length ? `<div class="gallery">${launcherImages.map((image, i) => `<figure><a href="${escape(image.browser_download_url)}"><img class="capture" src="${escape(image.browser_download_url)}" alt="${t.imageCaption} ${i + 1}" loading="lazy"></a></figure>`).join("")}</div><p class="capture-note">${t.captureNote}</p>` : `<a class="text-link" href="${repo}/tree/main/launcher">${t.imagePending} ${arrow}</a>`}
-      </div>
-    </section>
-
-    <section class="wrap section" id="installation">
-      <div class="install-grid">
-        <div><h2>${t.install}</h2><ol class="steps">${steps.map(([title, detail]) => `<li><strong>${title}</strong><p>${detail}</p></li>`).join("")}</ol>
-          ${standalone ? `<a class="text-link" href="${redist}">${t.redist} ${arrow}</a>` : `<a class="text-link" href="${docs}/docs/releases.md#older-releases">${t.fullGuide} ${arrow}</a>`}
-          ${checksum ? `<a class="text-link checksum" href="${escape(checksum)}">SHA256SUMS.txt ${arrow}</a>` : ""}
-        </div>
-        <div><h2>${t.requirements}</h2><dl class="specs">${t.specs.map(([name, description]) => `<div><dt>${name}</dt><dd>${description}</dd></div>`).join("")}</dl>
-          <a class="text-link" href="${docs}/COMPATIBILITY.md">${t.compatibility} ${arrow}</a>
         </div>
       </div>
     </section>
