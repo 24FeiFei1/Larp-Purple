@@ -33,6 +33,30 @@ metadata, installation instructions, notices, and checksums for all other
 entries. Verify that the release links to the corresponding source before
 publishing.
 
+### Standalone package
+
+Use `-Mode Standalone -ReviewedDependencies <manifest.json>` with the same
+build and notices arguments. Standalone mode expects a `v0.7.x-purple.N` tag,
+generates `bin/version.json`, and writes a separate `-standalone.zip`.
+It starts with the title's own upscaler and Frame Generation off.
+The standard cache epoch is `v070-a`. Pass `-CacheEpoch` if the build changes
+compatibility with that epoch.
+
+The dependency manifest is a JSON array. For each reviewed file, supply
+`destination`, `path`, `sha256`, `notice_path`, `notice_sha256`, and
+`source`. The source is the HTTPS URL of the official distribution. Paths
+are relative to the manifest directory or absolute. Use lowercase SHA-256
+values and pair each DLL with its applicable redistribution notice. The
+minimum manifest is a single official `bin/SDL3.dll` entry. Confirm provenance
+and redistribution rights before listing any optional runtime. See the
+allowlist in [package-purple.ps1](tools/package-purple.ps1).
+
+Optional MSVC and DirectX Agility files can be omitted. Users can install
+the [supported Microsoft x64 Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170#latest-supported-redistributable-version)
+if needed. The engine uses the system D3D12 runtime when Agility is absent. Extract into a fresh
+directory and check that `larp-launcher.exe --inventory` returns `Verified`.
+A title launch on physical hardware is a separate compatibility check.
+
 ## Tests
 
 Run from the repository root. The frame report requires Python 3.9 or newer.

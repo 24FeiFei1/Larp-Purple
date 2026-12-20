@@ -1,4 +1,4 @@
-# Package a standard Windows x64 overlay from an existing build, using PowerShell 7.
+# Package a Windows x64 overlay or standalone build from an existing build, using PowerShell 7.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$RuntimePath,
@@ -10,6 +10,9 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$RustVersion,
     [ValidatePattern('^\d+\.\d+\.\d+-hotfix\d+$')][string]$BaseVersion = '0.7.0-hotfix2',
     [ValidateSet('NONE', 'PARTIAL', 'FULL')][string]$CacheImpact = 'NONE',
+    [ValidateSet('Overlay', 'Standalone')][string]$Mode = 'Overlay',
+    [string]$ReviewedDependencies,
+    [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.-]{0,30}[A-Za-z0-9]$')][string]$CacheEpoch = 'v070-a',
     [string]$LicensePath = (Join-Path $PSScriptRoot '../LICENSE'),
     [string]$CreditsPath = (Join-Path $PSScriptRoot '../CREDITS.md')
 )
@@ -71,12 +74,95 @@ if (!$files.Contains('notices/cargo-dependencies.txt') -or
     throw 'Include the dependency inventory and both Cargo and upstream license notices.'
 }
 
+$runtimeHashes = @{}
+$runtimeDependencies = [ordered]@{}
+$generated = [ordered]@{}
+if ($Mode -eq 'Standalone') {
+    if (!$ReviewedDependencies -or $Version -cnotmatch '^v0\.7\.(0|[1-9]\d*)-purple\.(0|[1-9]\d*)$') {
+        throw 'Standalone requires a reviewed DLL manifest and a launcher-compatible v0.7.x Purple version.'
+    }
+    # Review the exact source and license of each file before adding it to the JSON manifest.
+    # Only the entries named in the manifest are packaged.
+    $allowed = @(
+        'bin/SDL3.dll'
+        'bin/D3D12/D3D12Core.dll'
+        'bin/msvcp140.dll'
+        'bin/vcruntime140.dll'
+        'bin/vcruntime140_1.dll'
+        'bin/dlss/nvngx_dlssd.dll'
+        'bin/streamline/nvngx_dlss.dll'
+        'bin/streamline/nvngx_dlssg.dll'
+        'bin/streamline/sl.common.dll'
+        'bin/streamline/sl.dlss.dll'
+        'bin/streamline/sl.dlss_g.dll'
+        'bin/streamline/sl.interposer.dll'
+        'bin/streamline/sl.pcl.dll'
+        'bin/streamline/sl.reflex.dll'
+        'bin/fsr/amd_fidelityfx_loader_dx12.dll'
+        'bin/fsr/amd_fidelityfx_upscaler_dx12.dll'
+        'bin/fsr/amd_fidelityfx_framegeneration_dx12.dll'
+    )
+    $review = Get-Item -LiteralPath $ReviewedDependencies -Force
+    if ($review -isnot [IO.FileInfo] -or $review.Attributes.HasFlag($reparsePoint)) {
+        throw 'ReviewedDependencies must be a regular JSON file.'
+    }
+    $entries = Get-Content -LiteralPath $review.FullName -Raw | ConvertFrom-Json -AsHashtable -NoEnumerate
+    if ($entries -isnot [array]) {
+        throw 'Expected an array of individually reviewed DLLs.'
+    }
+    foreach ($entry in $entries) {
+        $destination = $entry.destination
+        if ($entry -isnot [System.Collections.IDictionary] -or $destination -isnot [string] -or
+            $destination -cnotin $allowed -or $runtimeDependencies.Contains($destination)) {
+            throw "Unexpected or duplicate runtime destination: $destination"
+        }
+        if ($entry.sha256 -cnotmatch '^[0-9a-f]{64}$' -or $entry.notice_sha256 -cnotmatch '^[0-9a-f]{64}$' -or
+            $entry.source -notmatch '^https://[^\s]+$') {
+            throw "Provide the official HTTPS source and lowercase SHA-256 values for $destination and its notice."
+        }
+        $file = Get-PackageFile ([IO.Path]::GetFullPath($entry.path, $review.DirectoryName)) (Split-Path -Leaf $destination)
+        $notice = Get-Item -LiteralPath ([IO.Path]::GetFullPath($entry.notice_path, $review.DirectoryName)) -Force
+        if ($notice -isnot [IO.FileInfo] -or $notice.Attributes.HasFlag($reparsePoint) -or
+            $notice.Length -lt 1 -or $notice.Length -gt 4MB) {
+            throw "Expected a regular text license notice for $destination"
+        }
+        $noticeDestination = "notices/runtime/$($destination.Substring(4)).license.txt"
+        $files.Add($destination, $file)
+        $files.Add($noticeDestination, $notice)
+        $runtimeHashes.Add($destination, $entry.sha256)
+        $runtimeHashes.Add($noticeDestination, $entry.notice_sha256)
+        $runtimeDependencies.Add($destination, [ordered]@{
+            source = $entry.source
+            sha256 = $entry.sha256
+            notice = $noticeDestination
+        })
+    }
+    if (!$runtimeDependencies.Contains('bin/SDL3.dll')) {
+        throw 'Standalone requires the official SDL3.dll and its license notice.'
+    }
+    $generated['bin/version.json'] = [ordered]@{
+        version = $Version
+        compat_version = 'v0.7.0'
+        min_launcher = '0.7.0'
+        config_schema = 1
+        release_api = 'https://api.github.com/repos/24FeiFei1/Larp-Purple/releases/latest'
+        release_url = "https://github.com/24FeiFei1/Larp-Purple/releases/tag/$Version"
+        cache_epoch = $CacheEpoch
+    } | ConvertTo-Json
+    $generated['lmb.toml'] = '[graphics]', 'upscaler = "off"', 'upscaler_mode = "native"', 'frame_generation = "off"' -join "`n"
+} elseif ($ReviewedDependencies) {
+    throw 'ReviewedDependencies applies only to Standalone mode.'
+}
+
 $outputPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
 if (Test-Path -LiteralPath $outputPath) {
     throw 'OutputDirectory must be a new directory.'
 }
 $output = New-Item -Path $outputPath -ItemType Directory
 $zipName = "Larp-Purple-$Version-windows-x64.zip"
+if ($Mode -eq 'Standalone') {
+    $zipName = "Larp-Purple-$Version-windows-x64-standalone.zip"
+}
 $zipPath = Join-Path $output.FullName $zipName
 $temporaryZip = Join-Path $output.FullName "$zipName.partial"
 $sourceUrl = "https://github.com/24FeiFei1/Larp-Purple/tree/$SourceCommit"
@@ -85,7 +171,7 @@ $archive = [IO.Compression.ZipFile]::Open($temporaryZip, [IO.Compression.ZipArch
 try {
     foreach ($name in $files.Keys) {
         $bytes = [IO.File]::ReadAllBytes($files[$name].FullName)
-        if ($name.EndsWith('.exe')) {
+        if ($name.EndsWith('.exe') -or $name.EndsWith('.dll')) {
             if ($bytes.Length -lt 64 -or $bytes[0] -ne 0x4d -or $bytes[1] -ne 0x5a) {
                 throw "Invalid executable: $name"
             }
@@ -98,7 +184,11 @@ try {
         } elseif ([Array]::IndexOf($bytes, [byte]0) -ge 0) {
             throw "Expected a text notice: $name"
         }
-        $checksums.Add($name, [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant())
+        $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
+        if ($runtimeHashes.ContainsKey($name) -and $hash -cne $runtimeHashes[$name]) {
+            throw "SHA-256 does not match the reviewed manifest: $name"
+        }
+        $checksums.Add($name, $hash)
         Add-PackageEntry $archive $name $bytes
     }
 
@@ -117,7 +207,7 @@ try {
             'bin/larp.exe' = $checksums['bin/larp.exe']
             'larp-launcher.exe' = $checksums['larp-launcher.exe']
         }
-    } | ConvertTo-Json -Depth 4
+    }
     $install = @"
 Larp-Purple $Version | Windows x64 preview overlay
 
@@ -136,7 +226,32 @@ Use only title files you are legally entitled to use. Game files, SDKs,
 and runtime libraries are outside this overlay. See LICENSE, CREDITS.md,
 and notices/ for the applicable license terms and attribution.
 "@
-    foreach ($entry in ([ordered]@{ 'BUILD.json' = $metadata; 'INSTALL.txt' = $install }).GetEnumerator()) {
+    if ($Mode -eq 'Standalone') {
+        $metadata.Remove('base')
+        $metadata.Add('package_mode', 'standalone')
+        $metadata.Add('runtime_dependencies', $runtimeDependencies)
+        $install = @"
+Larp-Purple $Version | Windows x64 standalone preview
+
+Requires an x86-64-v3 CPU, a supported Direct3D 12 GPU and driver, and a
+legally obtained title directory. Source and build instructions: $sourceUrl
+
+1. Verify the ZIP against the published SHA256SUMS.txt.
+2. Extract to a fresh folder and open larp-launcher.exe.
+3. Select the title directory. Start with the title's own upscaler and
+   Frame Generation off. Optional upscalers require compatible libraries.
+4. If a Visual C++ runtime dependency is missing, install Microsoft's
+   supported x64 Visual C++ Redistributable.
+   https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170#latest-supported-redistributable-version
+   The system D3D12 runtime is used when no Agility runtime is included.
+
+No base distribution is needed. Back up saves and settings before
+upgrading. See LICENSE, CREDITS.md, and notices/.
+"@
+    }
+    $generated.Add('BUILD.json', ($metadata | ConvertTo-Json -Depth 6))
+    $generated.Add('INSTALL.txt', $install)
+    foreach ($entry in $generated.GetEnumerator()) {
         $bytes = [Text.Encoding]::UTF8.GetBytes($entry.Value + "`n")
         $checksums.Add($entry.Key, [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant())
         Add-PackageEntry $archive $entry.Key $bytes
