@@ -20880,6 +20880,9 @@ impl Meter {
     fn intervals_line(mut times: Vec<u32>) {
         if times.len() >= 2 {
             let mut steps: Vec<u32> = times.windows(2).map(|w| w[0].abs_diff(w[1])).collect();
+            // Preserve chronology once per summary, only on request. The
+            // per-present path still collects exactly the same intervals.
+            let raw = larp_core::switch::on("LARP_FRAME_INTERVALS").then(|| times.clone());
             times.sort_unstable();
             steps.sort_unstable();
             let at = |sorted: &[u32], share: f64| {
@@ -20898,6 +20901,9 @@ impl Meter {
                 at(&steps, 0.95),
                 at(&steps, 1.0),
             );
+            if let Some(raw) = raw {
+                tracing::info!("present intervals in us: {raw:?}");
+            }
         }
     }
 

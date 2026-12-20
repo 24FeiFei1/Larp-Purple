@@ -71,6 +71,12 @@ def windows(lines, start=None, end=None):
                 p99=number(line.split(";", 1)[0], r"99th(?: percentile)? ([\d.]+)"),
                 worst=number(line, r"longest ([\d.]+)"),
             )
+        elif row and "present intervals in us: " in line:
+            raw = json.loads(line.split("present intervals in us: ", 1)[1])
+            if ("intervals_us" in row or not isinstance(raw, list) or len(raw) != row["frames"]
+                    or not all(type(x) is int and 0 < x <= 0xffffffff for x in raw)):
+                raise ValueError(f"line {lineno}: invalid present interval batch")
+            row["intervals_us"] = raw
         elif row and "dropped per frame:" in line and "ms" not in row:
             row.update({k: number(line, p) for k, p in HOST.items()})
         elif row and "card's time by what ran" in line:
@@ -79,6 +85,27 @@ def windows(lines, start=None, end=None):
                 row.update({k: number(line, p) for k, p in CARD.items()})
     if row and row.get("ms"):
         yield row
+
+
+def interval_stats(rows):
+    # Only combine complete batches. The host FPS line samples the last
+    # second, while interval batches cover the entire reporting period.
+    if not rows or not all("intervals_us" in row for row in rows):
+        return None
+    samples = sorted(t for row in rows for t in row["intervals_us"])
+    n = len(samples)
+
+    def low(divisor):
+        if n < divisor:
+            return None
+        count = (n + divisor - 1) // divisor
+        return round(1_000_000 * count / sum(samples[-count:]), 2)
+
+    return dict(frames=n, fps=round(1_000_000 * n / sum(samples), 2),
+                low_1pct_fps=low(100), low_0_1pct_fps=low(1000),
+                p95_ms=samples[(95 * n - 1) // 100] / 1000,
+                p99_ms=samples[(99 * n - 1) // 100] / 1000,
+                worst_ms=samples[-1] / 1000, over_50ms=sum(x > 50000 for x in samples))
 
 
 def summarize(rows):
@@ -93,15 +120,17 @@ def summarize(rows):
         return round(sum(x * w for x, w in pairs) / sum(w for _, w in pairs), 3)
 
     metrics = {k: average(k) for k in (*HOST, *CARD)}
-    # These windows do not contain individual frame samples. A percentile
-    # of their union or a 1% low cannot be reconstructed from them.
+    raw = interval_stats(rows)
+    # Summary-only logs cannot yield whole-run percentiles or lows.
     p99s = [r["p99"] for r in rows if r.get("p99") is not None]
     return dict(
         start=rows[0]["utc"],
         end=rows[-1]["utc"],
         windows=len(rows),
         frames=sum(r["frames"] for r in rows),
-        fps=round(1000 / metrics["ms"], 2),
+        fps=raw["fps"] if raw else round(1000 / metrics["ms"], 2),
+        fps_source="present_intervals" if raw else "estimated_from_last_second_snapshots",
+        intervals=raw,
         median_window_p95=statistics.median(r["p95"] for r in rows),
         median_window_p99=statistics.median(p99s) if p99s else None,
         windows_with_p99=len(p99s),

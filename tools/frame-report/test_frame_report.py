@@ -8,6 +8,28 @@ import frame_report
 
 
 class FrameTests(unittest.TestCase):
+    def test_raw_batches_preserve_order_and_measure_slowest_frame_groups(self):
+        raw = [100000] + [10000] * 989 + [50000] * 10
+        rows = list(frame_report.windows([
+            "2026-01-01T00:00:00Z times between presents over 1000 frames: median 10, 95th percentile 10, longest 100",
+            f"present intervals in us: {raw}",
+            "10 fps, 100 ms/frame, 100 draws/frame; dropped per frame: 0",
+        ]))
+        self.assertEqual(raw, rows[0]["intervals_us"])
+        result = frame_report.summarize(rows)
+        self.assertEqual(result["fps"], 95.33)
+        self.assertEqual(result["intervals"]["low_1pct_fps"], 18.18)
+        self.assertEqual(result["intervals"]["low_0_1pct_fps"], 10)
+        self.assertEqual(result["intervals"]["p99_ms"], 50)
+        self.assertIsNone(frame_report.interval_stats(rows + [{}]))
+        self.assertIsNone(frame_report.interval_stats([{"intervals_us": [1000]}])["low_1pct_fps"])
+
+    def test_reject_corrupt_or_repeated_batches(self):
+        header = "2026-01-01T00:00:00Z times between presents over 2 frames: median 10, 95th percentile 10, longest 10"
+        for batches in [("[1]",), ("[true,2]",), ("[0,4]",), ("[1,2]", "[1,2]")]:
+            with self.assertRaises(ValueError):
+                list(frame_report.windows([header] + ["present intervals in us: " + x for x in batches]))
+
     def test_window_p99_is_optional_and_separate_from_interval_changes(self):
         prefix = "2026-01-01T00:00:00Z times between presents over 3 frames: median 22, 95th percentile 23,"
         summary = "40 fps, 25 ms/frame, 100 draws/frame; dropped per frame: 0"
