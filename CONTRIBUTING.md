@@ -2,8 +2,14 @@
 
 Thank you for helping improve `larp`! Because this project moves fast across Windows NVIDIA, Windows AMD, and Linux/Proton, please follow these guidelines so maintainers can review and merge your work quickly and safely.
 
+## Report a problem
+
+Search [open and recently closed issues](https://github.com/24FeiFei1/Larp-Purple/issues?q=is%3Aissue) for the same error or symptom before filing. If there is a match, add your findings to that issue.
+
+Include the exact build commit, CPU, GPU and VRAM, graphics driver, RAM, OS or Proton, profile, output resolution, upscaler and Frame Generation settings, overrides and mods, error code, and steps to reproduce. Run `bin\larp.exe zip-logs` and review the archive for private information before sharing. For `0x887A0005` or `0x887A0006`, collect a separate diagnostic run with `LARP_D3D12_DRED=1`.
+
 ## Pull Request Rules
-1. **Keep PRs small and focused.** One PR = one bug fix, optimization, or feature. Large multi-feature PRs are hard to bisect and will be asked to split.
+1. **Keep PRs small and focused.** Search existing PRs for related work before opening one. One PR = one bug fix, optimization, or feature. Large multi-feature PRs are hard to bisect and will be asked to split.
 2. **Never break Windows NVIDIA Stable (`main`).** Any AMD-only or Linux/Wine-only workaround must be cleanly vendor-gated (`is_amd()`, `on_wine()`) or target `amd-test` / `linux-test`.
 3. **State cache impact honestly.** Any change to `crates/larp-shader/` or `shaders/` invalidates users' compiled shader/pipeline caches — note `NONE`, `PARTIAL`, or `FULL` in the PR template.
 4. **Add tests and report real hardware honestly.** Always run:

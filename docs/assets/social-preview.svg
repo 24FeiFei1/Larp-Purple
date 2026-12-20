@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="Larp-Purple · Windows x64 compatibility runtime" font-family="Arial, sans-serif">
+<title>Larp-Purple · Windows x64 compatibility runtime</title>
+<rect x="0" y="0" width="1280" height="640" fill="#191a1d"/><g transform="translate(80 78) scale(1.35)"><path fill="#ecebef" d="M0 0h12v52h28v12H0Z"/><path fill="#b19aff" fill-rule="evenodd" d="M22 0h24a18 18 0 0 1 0 36H34v7H22Zm12 12v12h12a6 6 0 0 0 0-12Z"/></g><text x="80" y="348" font-size="76" font-weight="700" fill="#e7e7eb">Larp-Purple</text><text x="83" y="411" font-size="34" font-weight="400" fill="#a9adb5">Windows x64 compatibility runtime</text><rect x="80" y="511" width="1120" height="2" fill="#3f4249"/><text x="81" y="567" font-size="24" font-weight="400" fill="#a9adb5">D3D12    /    Rust</text><text x="973" y="567" font-size="24" font-weight="400" fill="#a9adb5">GPL-3.0-or-later</text>
+</svg>

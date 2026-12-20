@@ -1,0 +1,39 @@
+name: Bug report
+description: Report a reproducible runtime, launcher, or rendering problem
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: Search open and closed issues for the same error or symptom. Add your evidence there if a matching issue exists.
+  - type: input
+    id: version
+    attributes:
+      label: Larp-Purple version and build commit
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Hardware and operating system
+      description: Include CPU, GPU, VRAM, driver, system RAM, and Windows version or Linux distribution and Proton version.
+    validations:
+      required: true
+  - type: textarea
+    id: settings
+    attributes:
+      label: Runtime and display settings
+      description: Include profile, display mode, output resolution, upscaler, Frame Generation mode, environment overrides, and mods.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps, expected result, and observed result
+      description: Include the exact error code, scene, frequency, and last known working version if available.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Reviewed local logs
+      description: Run bin\larp.exe zip-logs. For 0x887A0005 or 0x887A0006, collect a separate diagnostic run with LARP_D3D12_DRED=1. Inspect the archive and remove private data before attaching it.
