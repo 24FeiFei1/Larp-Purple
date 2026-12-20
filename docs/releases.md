@@ -21,6 +21,12 @@ Running setup again verifies the existing DLL. If verification fails, the script
 
 The first launch can take longer while the graphics driver prepares pipelines. Keep **Fast** prewarm enabled and reuse the same installation folder on subsequent launches.
 
+## NVIDIA DLSS and Frame Generation
+
+The standalone ZIP includes SDL3. DLSS and NVIDIA Frame Generation need separate NVIDIA libraries. If you already have a compatible NVIDIA runtime, copy its `bin/streamline` and `bin/dlss` folders into this installation, keeping the accompanying notices. Keep the Streamline DLLs together. For DLSS Ray Reconstruction, `nvngx_dlssd.dll` must also be present.
+
+If you see a missing `sl.interposer.dll` message, turn Frame Generation off until the Streamline files are installed. If the DLSS upscaler files are also missing, choose the game's own upscaler.
+
 ## Roll back
 
 Close Larp-Purple and start your previous installation. Keep saves separate until you’ve checked that they load and decided which progress to keep.

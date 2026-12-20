@@ -18,6 +18,27 @@ fn fg_active(fg: &str) -> bool {
     )
 }
 
+fn check_streamline(root: &Path) -> Result<()> {
+    for leaf in [
+        "sl.interposer.dll",
+        "sl.common.dll",
+        "sl.dlss_g.dll",
+        "sl.pcl.dll",
+        "sl.reflex.dll",
+    ] {
+        let path = inside(root, &Path::new("bin/streamline").join(leaf))?;
+        ensure!(
+            path.is_file(),
+            "NVIDIA Frame Generation needs {leaf} in bin/streamline. Install the Streamline files or turn Frame Generation off."
+        );
+        verify(&path, false).with_context(|| format!("Invalid Streamline file: {leaf}"))?;
+    }
+    let dlssg = find_in_dirs(root, &["bin/streamline", "bin/dlss"], "nvngx_dlssg.dll")?
+        .context("Missing nvngx_dlssg.dll in bin/streamline or bin/dlss")?;
+    verify(&dlssg, true).context("invalid nvngx_dlssg.dll")?;
+    Ok(())
+}
+
 /// Gate NVIDIA Authenticode verification strictly to when NVIDIA DLSS / DLSS-RR / Streamline FG
 /// is actually enabled. Searches BOTH `bin/dlss` and `bin/streamline` for `nvngx_dlss.dll` /
 /// `nvngx_dlssg.dll` (supporting 66.5 MB deduplication), and searches `bin/dlssnr/<build>`,
@@ -37,20 +58,7 @@ pub fn check_v07(root: &Path, cfg: &LmbConfig, hw: &discover::Hardware) -> Resul
         && cfg.graphics.streamline != "off";
 
     if streamline_enabled {
-        for leaf in [
-            "sl.interposer.dll",
-            "sl.common.dll",
-            "sl.dlss_g.dll",
-            "sl.pcl.dll",
-            "sl.reflex.dll",
-        ] {
-            let path = inside(root, &Path::new("bin/streamline").join(leaf))?;
-            verify(&path, false).with_context(|| format!("invalid {leaf}"))?;
-        }
-        // nvngx_dlssg.dll may reside in bin/streamline OR deduplicated in bin/dlss
-        let dlssg = find_in_dirs(root, &["bin/streamline", "bin/dlss"], "nvngx_dlssg.dll")?
-            .context("Missing nvngx_dlssg.dll in bin/streamline or bin/dlss")?;
-        verify(&dlssg, true).context("invalid nvngx_dlssg.dll")?;
+        check_streamline(root)?;
     }
 
     if up.starts_with("dlss") {
@@ -107,19 +115,7 @@ pub fn check(
             .is_some_and(|s| s == "streamline")
         && gen_name != "skodar";
     if streamline_needed {
-        for leaf in [
-            "sl.interposer.dll",
-            "sl.common.dll",
-            "sl.dlss_g.dll",
-            "sl.pcl.dll",
-            "sl.reflex.dll",
-        ] {
-            let path = inside(root, &Path::new("bin/streamline").join(leaf))?;
-            verify(&path, false).with_context(|| format!("invalid {leaf}"))?;
-        }
-        let dlssg = find_in_dirs(root, &["bin/streamline", "bin/dlss"], "nvngx_dlssg.dll")?
-            .context("Missing nvngx_dlssg.dll")?;
-        verify(&dlssg, true).context("invalid nvngx_dlssg.dll")?;
+        check_streamline(root)?;
     }
     let up = env
         .get("LARP_UPSCALER")
@@ -229,6 +225,16 @@ fn signer(p: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_streamline_names_feature_and_path() -> Result<()> {
+        let d = tempfile::tempdir()?;
+        let err = check_streamline(d.path()).unwrap_err().to_string();
+        assert!(err.contains("NVIDIA Frame Generation needs sl.interposer.dll"));
+        assert!(err.contains("bin/streamline"));
+        assert!(err.contains("turn Frame Generation off"));
+        Ok(())
+    }
 
     #[test]
     fn unsigned() {
