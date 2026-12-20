@@ -1,0 +1,74 @@
+name: Windows clean install
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  clean-install:
+    if: github.event_name != 'release' || !github.event.release.prerelease
+    runs-on: windows-2022
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Verify and install the published standalone ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repo = $env:GITHUB_REPOSITORY
+          $tag = $env:RELEASE_TAG
+          if (!$tag) {
+            $tag = gh api "repos/$repo/releases/latest" --jq .tag_name
+            if ($LASTEXITCODE) { throw 'Cannot resolve latest release' }
+          }
+          $download = Join-Path $env:RUNNER_TEMP 'release download'
+          $install = Join-Path $env:RUNNER_TEMP 'clean install'
+          gh release download $tag -R $repo --pattern '*-windows-x64-standalone.zip' --pattern SHA256SUMS.txt --dir $download
+          if ($LASTEXITCODE) { throw 'Cannot download standalone release' }
+          $zip = @(Get-ChildItem -LiteralPath $download -Filter '*.zip' -File)
+          if ($zip.Count -ne 1) { throw 'Expected one standalone ZIP' }
+          $expected = Get-Content -LiteralPath "$download/SHA256SUMS.txt" |
+            Where-Object { $_ -match [regex]::Escape($zip[0].Name) } |
+            ForEach-Object { ($_ -split '\s+', 2)[0] }
+          if ((Get-FileHash -LiteralPath $zip[0].FullName).Hash -ne $expected) { throw 'Standalone ZIP checksum failed' }
+
+          Expand-Archive -LiteralPath $zip[0].FullName -DestinationPath $install
+          foreach ($line in Get-Content -LiteralPath "$install/SHA256SUMS.txt") {
+            $digest, $relative = $line -split '  ', 2
+            if ((Get-FileHash -LiteralPath (Join-Path $install $relative)).Hash -ne $digest) {
+              throw "Packaged file checksum failed: $relative"
+            }
+          }
+          $settings = Get-Content -LiteralPath "$install/lmb.toml" -Raw
+          if ($settings -notmatch '(?m)^upscaler\s*=\s*"off"\s*$' -or
+              $settings -notmatch '(?m)^frame_generation\s*=\s*"off"\s*$') {
+            throw 'The first launch must work without optional GPU upscaling libraries'
+          }
+          $core = Join-Path $install 'bin/D3D12/D3D12Core.dll'
+          $launcher = Join-Path $install 'larp-launcher.exe'
+          # Prevent the error prompt in Setup.cmd from waiting for interactive input.
+          $empty = Join-Path $download 'empty.txt'
+          Set-Content -LiteralPath $empty -Value ''
+          foreach ($pass in 1..2) {
+            $process = Start-Process -FilePath $env:ComSpec -ArgumentList '/d /c Setup.cmd' -WorkingDirectory $install -RedirectStandardInput $empty -Wait -PassThru
+            if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath $core)) { throw "Direct3D setup failed on pass $pass" }
+          }
+
+          $stdout = Join-Path $download 'inventory.txt'
+          $inventory = Start-Process -FilePath $launcher -ArgumentList '--inventory' -WorkingDirectory $install -RedirectStandardOutput $stdout -Wait -PassThru
+          $firstLine = Get-Content -LiteralPath $stdout -TotalCount 1
+          if ($inventory.ExitCode -ne 0 -or $firstLine -notlike "Verified $tag (*)") { throw "Launcher inventory failed: $firstLine" }
+          $stdout = Join-Path $download 'self-test.txt'
+          $smoke = Start-Process -FilePath $launcher -ArgumentList '--self-test' -WorkingDirectory $install -RedirectStandardOutput $stdout -Wait -PassThru
+          $result = Get-Content -LiteralPath $stdout -Raw
+          if ($smoke.ExitCode -ne 0 -or $result -notmatch '^PASS ') { throw 'Launcher self-test failed' }
+          "$firstLine and launcher self-test passed. Game files and a physical GPU were unavailable."
+
