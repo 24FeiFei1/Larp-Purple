@@ -16,7 +16,7 @@ Larp-Purple, Windows başlatıcısını, grafik ayarlarını ve shader tanılama
 
 En yeni Windows ZIP dosyasını [GitHub Releases](https://github.com/24FeiFei1/Larp-Purple/releases) sayfasından indirin. Oyun kayıtlarınızı yedekleyin ve ZIP dosyasının SHA-256 değerini sürümün `SHA256SUMS.txt` dosyasından doğrulayın.
 
-- **`-standalone.zip`**. ZIP dosyasını boş bir klasöre açın.
+- **`-standalone.zip`**. ZIP dosyasını boş bir klasöre açın. Başlatıcıyı açmadan önce **`Setup.cmd`** dosyasını bir kez çalıştırın. Bu adım Microsoft Direct3D 12 paketini NuGet üzerinden indirir (34 MB), SHA-256 değerini ve imzayı doğrulayıp yalnızca bu klasöre kurar.
 - **`-windows-x64.zip`**. Pakete uygun 0.7.0-hotfix2 temel kurulumunu ayrı bir klasöre kopyalayın ve ZIP dosyasını bu kopyaya açın. [Arşivdeki kurulum adımları](docs/releases.md#older-releases).
 
 `larp-launcher.exe` dosyasını açın, oyunun .exe dosyasını veya `MicrosoftGame.config` dosyasını içeren klasörü seçin ve **Play** düğmesine basın. [Sistem gereksinimleri ve bilinen sorunlar](COMPATIBILITY.md) · [Kurulum ve geri alma kılavuzu](docs/releases.md).

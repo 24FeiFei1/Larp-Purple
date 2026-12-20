@@ -149,7 +149,31 @@ if ($Mode -eq 'Standalone') {
         release_url = "https://github.com/24FeiFei1/Larp-Purple/releases/tag/$Version"
         cache_epoch = $CacheEpoch
     } | ConvertTo-Json
-    $generated['lmb.toml'] = '[graphics]', 'upscaler = "off"', 'upscaler_mode = "native"', 'frame_generation = "off"', 'prewarm_tier = "off"' -join "`n"
+    $generated['Setup.cmd'] = (Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'Setup.cmd')).Replace("`r`n", "`n").Replace("`n", "`r`n")
+    # Keep the engine and launcher's graphics defaults in sync on the first run.
+    # Use the monitor's output instead of falling back to the console's 4K mode.
+    $generated['lmb.toml'] = @(
+        '[display]'
+        'resolution = "match_monitor"'
+        'window_mode = "windowed"'
+        'frame_pacing = "manual"'
+        'vsync = false'
+        'frame_rate = 0'
+        'hdr_auto = true'
+        'hdr_tonemap = "renodrt"'
+        ''
+        '[graphics]'
+        'upscaler = "off"'
+        'upscaler_mode = "native"'
+        'frame_generation = "off"'
+        'aniso_16 = true'
+        'weather_fix = true'
+        'hair_tile_shadows = true'
+        'prewarm_tier = "fast"'
+        'low_memory = "auto"'
+        'reflex = "boost"'
+        'movies = "intro"'
+    ) -join "`n"
 } elseif ($ReviewedDependencies) {
     throw 'ReviewedDependencies applies only to Standalone mode.'
 }
@@ -237,14 +261,15 @@ Requires an x86-64-v3 CPU, a supported Direct3D 12 GPU and driver, and a
 legally obtained title directory. Source and build instructions: $sourceUrl
 
 1. Verify the ZIP against the published SHA256SUMS.txt.
-2. Extract to a fresh folder and open larp-launcher.exe.
+2. Extract to a fresh folder. Run Setup.cmd once to download and verify
+   Microsoft Direct3D 12 1.620.2 from NuGet. Then open larp-launcher.exe.
 3. Select the title directory. Start with the title's own upscaler and
    Frame Generation off. The first launch builds shaders during loading.
    Optional upscalers require compatible libraries.
 4. If a Visual C++ runtime dependency is missing, install Microsoft's
    supported x64 Visual C++ Redistributable.
    https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170#latest-supported-redistributable-version
-   The system D3D12 runtime is used when no Agility runtime is included.
+   Keep this folder in place to help the driver reuse its shader cache.
 
 No base distribution is needed. Back up saves and settings before
 upgrading. See LICENSE, CREDITS.md, and notices/.

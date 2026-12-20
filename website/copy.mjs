@@ -11,7 +11,7 @@ export default {
     packageLabel: "Paket",
     standaloneLabel: "Bağımsız ZIP",
     overlayLabel: "Temel kurulum için ZIP",
-    standaloneNote: "ZIP’i boş bir klasöre açın. Kendi oyun dosyalarınızı kullanın.",
+    standaloneNote: "ZIP’i boş bir klasöre açın ve önce Setup.cmd dosyasını çalıştırın.",
     overlayNote: "Bu paket için uygun 0.7.0-hotfix2 temel kurulumu ve kendi oyun dosyalarınız gerekir.",
     gameFiles: "Kendi oyun dosyalarınızı kullanın.",
     fullSetup: "Kurulum ve geri alma kılavuzu",
@@ -45,7 +45,7 @@ export default {
       ["Oyununuzu seçin", "larp-launcher.exe dosyasını açın. Oyunun .exe dosyasını veya MicrosoftGame.config dosyasını içeren klasörü seçin, bir grafik profili seçin ve Oyna’ya basın."]
     ],
     standaloneSteps: [
-      ["ZIP dosyasını açın", "İndirdiğiniz dosyanın SHA-256 değerini yayımlanan değerle karşılaştırın. ZIP dosyasını boş bir klasöre açın."],
+      ["ZIP dosyasını açın", "İndirdiğiniz dosyanın SHA-256 değerini yayımlanan değerle karşılaştırın. ZIP dosyasını boş bir klasöre açın. Microsoft Direct3D 12 kurulumunu tamamlamak için Setup.cmd dosyasını bir kez çalıştırın."],
       ["Oyununuzu seçin", "larp-launcher.exe dosyasını açın. Oyunun .exe dosyasını veya MicrosoftGame.config dosyasını içeren klasörü seçin."],
       ["İlk açılışı yapın", "Oyunun kendi yükseltme ayarını kullanın, kare üretimini kapalı tutun ve Oyna’ya basın. Windows bir Visual C++ dosyasının eksik olduğunu bildirirse Microsoft’un x64 paketini kurun."]
     ],
@@ -72,7 +72,7 @@ export default {
     packageLabel: "Package",
     standaloneLabel: "Standalone ZIP",
     overlayLabel: "Overlay ZIP",
-    standaloneNote: "Extract the ZIP into an empty folder. Use your own game files.",
+    standaloneNote: "Extract to an empty folder and run Setup.cmd first.",
     overlayNote: "This package requires the matching 0.7.0-hotfix2 base and your own game files.",
     gameFiles: "Use your own game files.",
     fullSetup: "Full setup and rollback guide",
@@ -106,7 +106,7 @@ export default {
       ["Choose your game", "Open larp-launcher.exe. Pick the folder containing your game’s .exe or MicrosoftGame.config file, choose a graphics preset and press Play."]
     ],
     standaloneSteps: [
-      ["Extract the ZIP", "Check the downloaded ZIP against the published SHA-256 checksum. Extract the ZIP into an empty folder."],
+      ["Extract the ZIP", "Check the downloaded ZIP against the published SHA-256 checksum. Extract the ZIP into an empty folder. Run Setup.cmd once to install Microsoft Direct3D 12."],
       ["Choose your game", "Open larp-launcher.exe. Pick the folder containing your game’s .exe or MicrosoftGame.config file."],
       ["Start the game", "Use the game’s own upscaler, leave frame generation off and press Play. If Windows reports a missing Visual C++ file, install Microsoft’s x64 package."]
     ],
