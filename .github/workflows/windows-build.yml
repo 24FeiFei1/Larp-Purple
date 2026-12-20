@@ -1,0 +1,87 @@
+name: Windows build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build the runtime and launcher
+        run: |
+          rustc --version --verbose
+          if ($LASTEXITCODE) { throw 'Pinned Rust toolchain unavailable' }
+          ./tools/build-purple.ps1
+
+      - name: Assemble the development build
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = (Resolve-Path target/purple).Path
+          $compiler = rustc -V
+          @{
+            commit = $env:GITHUB_SHA
+            source = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/tree/$env:GITHUB_SHA"
+            compiler = $compiler
+            target = 'x86_64-pc-windows-msvc'
+            cpu = 'x86-64-v3'
+          } | ConvertTo-Json | Set-Content "$out/BUILD.json" -Encoding utf8
+          @(
+            'Larp-Purple Windows development build'
+            'Use a separate copy of a working Larp-Purple 0.7.x standalone installation.'
+            'Close the launcher and game. Replace only larp-launcher.exe and bin/larp.exe.'
+            'Keep your existing settings, bin/version.json, runtime libraries and saves.'
+            'See BUILD.json for the exact source commit. This artifact is not an installer.'
+          ) | Set-Content "$out/INSTALL.txt" -Encoding utf8
+          foreach ($path in git ls-files) {
+            if ($path -match '/(LICENSE(\.txt)?|COPYING|NOTICES\.txt|Inter-LICENSE\.txt)$') {
+              $dest = Join-Path "$out/notices/upstream" $path
+              New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
+              Copy-Item -LiteralPath $path -Destination $dest
+            }
+          }
+          $inventory = foreach ($manifest in 'Cargo.toml', 'launcher/Cargo.toml') {
+            $json = cargo metadata --locked --format-version 1 --filter-platform x86_64-pc-windows-msvc --manifest-path $manifest
+            if ($LASTEXITCODE) { throw "Cannot resolve dependencies of $manifest" }
+            $graph = $json | ConvertFrom-Json -AsHashtable
+            foreach ($pkg in $graph.packages) {
+              if (!$pkg.source) { continue }
+              $id = "$($pkg.name)-$($pkg.version)"
+              "$id  $($pkg.license)  $($pkg.source)"
+              $dir = Split-Path $pkg.manifest_path
+              $dest = Join-Path "$out/notices/cargo" $id
+              foreach ($file in Get-ChildItem -LiteralPath $dir -File) {
+                if ($file.Name -match '^(LICENSE|LICENCE|COPYING|UNLICENSE|NOTICE)([._-].*)?$') {
+                  New-Item -ItemType Directory -Force $dest | Out-Null
+                  Copy-Item -LiteralPath $file.FullName -Destination $dest -Force
+                }
+              }
+            }
+          }
+          $inventory | Sort-Object -Unique | Set-Content "$out/notices/cargo-dependencies.txt" -Encoding utf8
+          foreach ($path in 'larp-launcher.exe','bin/larp.exe','LICENSE','CREDITS.md','notices/cargo-dependencies.txt') {
+            if (!(Get-Item -LiteralPath "$out/$path").Length) { throw "Empty file: $path" }
+          }
+          $files = Get-ChildItem -LiteralPath $out -Recurse -File | Sort-Object FullName
+          $files | ForEach-Object {
+            $name = [IO.Path]::GetRelativePath($out, $_.FullName).Replace('\','/')
+            "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $name"
+          } | Set-Content "$out/SHA256SUMS.txt" -Encoding utf8
+
+      - name: Upload the Windows x64 build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Larp-Purple-windows-x64-${{ github.sha }}
+          path: target/purple/
+          if-no-files-found: error
+          retention-days: 14

@@ -1,5 +1,13 @@
 # Build and test
 
+## Build on GitHub
+
+Open [Windows build](https://github.com/24FeiFei1/Larp-Purple/actions/workflows/windows-build.yml) in **Actions**, select **Run workflow** and choose the branch to build. The Windows runner uses the pinned Rust toolchain and both lockfiles. Download the commit-specific artifact from the run summary within 14 days. It contains the x86-64-v3 runtime, the launcher, checksums, source revision and license notices.
+
+For development, copy a working 0.7.x standalone installation to a separate folder. Close the game and launcher and replace only `bin/larp.exe` and `larp-launcher.exe` in that copy. Keep the runtime libraries, `bin/version.json`, settings and saves. The artifact identifies its revision in `BUILD.json`. For a fresh installation, use the [standalone release](https://github.com/24FeiFei1/Larp-Purple/releases/latest).
+
+## Build locally
+
 Use Windows x64, Rustup, Visual C++ Build Tools with the Desktop development with C++ workload, and the Windows SDK. Open a Developer PowerShell if the compiler or SDK tools are absent from your normal shell. Rustup selects the toolchain and MSVC target from [rust-toolchain.toml](rust-toolchain.toml).
 
 From the root of the checkout:
