@@ -231,7 +231,7 @@ and notices/ for the applicable license terms and attribution.
         $metadata.Add('package_mode', 'standalone')
         $metadata.Add('runtime_dependencies', $runtimeDependencies)
         $install = @"
-Larp-Purple $Version | Windows x64 standalone preview
+Larp-Purple $Version | Windows x64 standalone
 
 Requires an x86-64-v3 CPU, a supported Direct3D 12 GPU and driver, and a
 legally obtained title directory. Source and build instructions: $sourceUrl
