@@ -149,7 +149,7 @@ if ($Mode -eq 'Standalone') {
         release_url = "https://github.com/24FeiFei1/Larp-Purple/releases/tag/$Version"
         cache_epoch = $CacheEpoch
     } | ConvertTo-Json
-    $generated['lmb.toml'] = '[graphics]', 'upscaler = "off"', 'upscaler_mode = "native"', 'frame_generation = "off"' -join "`n"
+    $generated['lmb.toml'] = '[graphics]', 'upscaler = "off"', 'upscaler_mode = "native"', 'frame_generation = "off"', 'prewarm_tier = "off"' -join "`n"
 } elseif ($ReviewedDependencies) {
     throw 'ReviewedDependencies applies only to Standalone mode.'
 }
@@ -239,7 +239,8 @@ legally obtained title directory. Source and build instructions: $sourceUrl
 1. Verify the ZIP against the published SHA256SUMS.txt.
 2. Extract to a fresh folder and open larp-launcher.exe.
 3. Select the title directory. Start with the title's own upscaler and
-   Frame Generation off. Optional upscalers require compatible libraries.
+   Frame Generation off. The first launch builds shaders during loading.
+   Optional upscalers require compatible libraries.
 4. If a Visual C++ runtime dependency is missing, install Microsoft's
    supported x64 Visual C++ Redistributable.
    https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170#latest-supported-redistributable-version

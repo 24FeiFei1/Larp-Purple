@@ -1,10 +1,10 @@
 # Compatibility
 
-## Windows preview requirements
+## Windows requirements
 
 - Windows x64 with an x86-64-v3-capable CPU and OS support for its instruction set.
 - A Direct3D 12 GPU and driver supporting the features exercised by the title. Mesh shaders, Shader Model 6.6 and DXR are needed for the tested rendering path.
-- A clean larp-more-better 0.7.0-hotfix2 installation for the preview overlay, with its runtime libraries and a legally obtained title directory.
+- A locally available game directory you are entitled to use. The standalone package opens from a fresh folder. Older preview overlays require the matching base installation listed in [the setup guide](docs/releases.md).
 - Sufficient available GPU memory, system commit and disk space for the title and shader cache. Required capacity varies with scene, cache state and settings.
 
 ## Coverage
