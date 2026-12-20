@@ -21,6 +21,19 @@ There were 276 intervals over 50 ms across the longer sample. The two rows overl
 
 The runtime reported its first deferred prewarm pause with 1,529 MiB of free physical memory and 6,866 MiB of remaining Windows commit. Commit headroom later fell below 2 GiB. With `LARP_SENDPREP=1`, all 202 one-second reports showed 0.0 split submissions per frame at the logger's precision. The option remains disabled by default. Shutdown completed normally and the original save hashes were unchanged. Audio output still needs independent verification.
 
+## Comparison with hotfix2
+
+These runs used the same Windows 11 PC listed above, the same copied save, the Series X preset, 1080p windowed output and DLSS Quality. Frame Generation was off. FPS is the count of title presents divided by elapsed time after the loading transition. The opening sequence was aligned by elapsed time and drawing activity, without frame-level synchronization.
+
+| Settings | Original hotfix2 | Larp-Purple |
+| --- | ---: | ---: |
+| Existing defaults, 26 report windows | 30.02 FPS | 28.60 FPS |
+| Automatic texture thinning disabled on both, 17 matched windows | 31.22 FPS | 32.25 FPS |
+
+The defaults trial compared the published Purple.2 runtime. The second trial used the post-prewarm benchmark input build with automatic texture thinning disabled for both engines. A background build overlapped part of the second capture. The results point in different directions and do not establish an FPS gain. In the second trial, process CPU use averaged about 8.9 of 12 logical processors on both builds. Windows commit headroom fell below 1 GiB on both.
+
+Three game tests did not justify enabling experimental GPU paths. The command list coalescing trial fell from 29.52 to 26.99 FPS in five matched windows. The discard barrier merge measured 31.76 versus 31.79 FPS across 15 matched windows. Disabling the Reflex CPU sleep measured 28.51 versus 31.72 FPS and raised the median reported driver latency from 55 to 99 ms. Those settings remain at their current defaults.
+
 ## How to compare builds
 
 1. Copy the title's saves and runtime settings to separate test directories. Record the build commit, driver, Windows version, CPU, GPU and RAM.
