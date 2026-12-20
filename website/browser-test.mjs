@@ -86,11 +86,15 @@ try {
     if (name === "desktop") {
       assert(await page.locator("#media").evaluate(el => el.scrollHeight <= el.clientHeight));
     }
-    await page.screenshot({ path: "captures/media-" + name + ".png", scale: "css" });
     const tour = page.getByRole("link", { name: "Arayüz turunu izle" });
     if (await tour.count()) {
       const picture = tour.locator("img");
       assert.match(await picture.getAttribute("src"), /launcher-tour-poster\.png$/);
+      assert(await picture.evaluate(img => img.decode().then(() => true)), "Launcher preview must load");
+    }
+    await page.screenshot({ path: "captures/media-" + name + ".png", scale: "css" });
+    if (await tour.count()) {
+      const picture = tour.locator("img");
       await tour.click();
       assert.match(await picture.getAttribute("src"), /launcher-tour\.gif$/);
       assert(await tour.locator(".button").isHidden());
