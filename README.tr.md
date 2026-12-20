@@ -2,20 +2,22 @@
 
 # Larp-Purple
 
-Larp-Purple, Xbox Series GDK oyunları için Windows x64 uyumluluk katmanıdır. Uyumlu x86-64 oyun kodunu yükler, GDK hizmetlerini Windows'a eşler, grafik komutlarını ve gölgelendiricileri Direct3D 12 için çevirir. CuddlyBlanket'in larp-frontier projesi üzerine geliştirilen [larp-more-better](https://git.gtahub.st/larp-more-better/larp-more-better) projesinin bir çatallamasıdır.
+Larp-Purple, uyumlu Xbox Series X|S oyunlarını Windows’ta çalıştırır. Destek ve performans oyuna ve bilgisayarınıza göre değişir. Yasal olarak edindiğiniz kendi oyun dosyalarınızı kullanın.
 
-[English](README.md) · [Windows önizleme](https://github.com/24FeiFei1/Larp-Purple/releases/tag/v0.7.0-purple.1) · [SHA-256](https://github.com/24FeiFei1/Larp-Purple/releases/download/v0.7.0-purple.1/SHA256SUMS.txt) · [Derleme ve test](BUILDING.md) · [Ölçümler](BENCHMARKS.md) · [Uyumluluk](COMPATIBILITY.md) · [Değişiklikler](CHANGELOG.md)
+Larp-Purple, [larp-more-better](https://git.gtahub.st/larp-more-better/larp-more-better) ve CuddlyBlanket’in larp-frontier çalışmasına dayanan, bağımsız ve açık kaynaklı bir projedir.
+
+[English](README.md) · [Proje web sitesi](https://24feifei1.github.io/Larp-Purple/) · [Windows indirmeleri](https://github.com/24FeiFei1/Larp-Purple/releases) · [Derleme ve test](BUILDING.md) · [Ölçümler](BENCHMARKS.md) · [Uyumluluk](COMPATIBILITY.md) · [Değişiklikler](CHANGELOG.md)
 
 [![Kararlılık iş akışı](https://github.com/24FeiFei1/Larp-Purple/actions/workflows/stability.yml/badge.svg?branch=main)](https://github.com/24FeiFei1/Larp-Purple/actions/workflows/stability.yml)
 
 ## Windows kurulumu
 
-1. Temiz bir larp-more-better 0.7.0-hotfix2 dağıtımı ve yasal olarak edinilmiş bir oyun dizini hazırlayın. [Donanım gereksinimlerini ve uyumluluk durumunu](COMPATIBILITY.md) kontrol edin.
-2. Oyun kayıtlarınızı yedekleyin ve temel kurulumu ayrı bir test dizinine kopyalayın.
-3. Windows önizleme paketini indirin ve ZIP dosyasının SHA-256 değerini yayımlanan değerle karşılaştırın. Paketi test kopyasına açın ve geri dönüş için özgün kurulumu saklayın.
-4. `larp-launcher.exe` uygulamasını açın. `MicrosoftGame.config` veya oyun yürütülebilir dosyasını içeren dizini ve mevcut bir profili seçip **Play** düğmesine basın.
+1. [Sistem gereksinimlerine ve bilinen sorunlara](COMPATIBILITY.md) bakın. Mevcut önizleme temiz bir larp-more-better 0.7.0-hotfix2 kurulumu gerektirir.
+2. Oyun kayıtlarınızı yedekleyin ve kurulumu ayrı bir klasöre kopyalayın.
+3. Windows ZIP dosyasını indirin, SHA-256 değerini sürümün `SHA256SUMS.txt` dosyasından doğrulayın ve arşivi hazırladığınız klasöre açın.
+4. `larp-launcher.exe` dosyasını açın. Oyunun .exe dosyasını veya `MicrosoftGame.config` dosyasını içeren klasörü seçin, bir grafik profili seçin ve **Play** düğmesine basın.
 
-Önizleme paketi, temel dağıtımın çalışma zamanı kitaplıklarını ve sürüm bilgilerini kullanır. Temel dizinde başka CPU varyantları varsa standart x86-64-v3 ikili dosyasını seçmek için `larp-launcher.exe --play --force-v3` komutunu kullanın. Kayıtları geri kopyalamadan önce sürüm notlarını inceleyin. [Kurulum, paket içeriği ve geri dönüş](docs/releases.md).
+Geri dönmek için özgün kurulum klasörünü saklayın. Klasör farklı işlemci derlemeleri içeriyorsa standart derlemeyi `larp-launcher.exe --play --force-v3` ile başlatın. [Kurulum ve geri alma kılavuzu](docs/releases.md).
 
 ## Mimari
 
@@ -30,7 +32,7 @@ Larp-Purple, Xbox Series GDK oyunları için Windows x64 uyumluluk katmanıdır.
 
 ## Sonuçlar ve bilinen sorunlar
 
-Önizleme, GPU kaynak ömrü ve fence denetimlerini düzeltir ve işlem hattı önbelleğindeki geçici kopyaları azaltır. Ryzen 5 5600G üzerinde yapılan bir önbellek kaydı aktarım testinde medyan süre 6,048 ms'den 3,008 ms'ye düştü. [Ölçüm yöntemi ve çalışma zamanı sonuçları](BENCHMARKS.md).
+Ryzen 5 5600G ve RTX 4060 ile yapılan 138 saniyelik bir testte, 1080p ve kare üretimi kapalıyken ortalama **27,43 FPS** ölçüldü. Test açılış ve dış mekân sahnelerini kapsadı. İlk saniyelerde başlatıcı kontrolleri de çalışıyordu. [Test ayarları ve sonuçları](BENCHMARKS.md).
 
 Uzun oynanış, görüntü karşılaştırmaları ve daha geniş donanım matrisi henüz doğrulanmadı. Uzun kullanımda görülen cihaz kaybı araştırılıyor. Test edilen donanım ile bilinen sorunlar [uyumluluk sayfasında](COMPATIBILITY.md), kalan doğrulama adımları [yol haritasında](ROADMAP.md) yer alır.
 

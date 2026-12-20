@@ -82,7 +82,7 @@ function page(lang) {
         <h1 id="title">Larp<span>-Purple</span></h1>
         <p class="hero-description">${t.description}</p>
         <a class="button" data-download href="${escape(packageLink)}">${download ? down + t.download : t.releases}</a>
-        <p class="release-label">${tag ? `<a href="${escape(latest.html_url)}">${escape(tag)}</a> <span>· ${latest.prerelease ? t.releaseNote : t.stable}</span>` : ""}</p>
+        <p class="release-label">${tag ? `<a href="${escape(latest.html_url)}">${escape(tag)}</a> <span>· ${latest.prerelease ? t.published : t.release} · <a href="#installation">${t.setupLink}</a></span>` : ""}</p>
       </div>
     </section>
 

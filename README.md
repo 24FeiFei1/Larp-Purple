@@ -2,20 +2,22 @@
 
 # Larp-Purple
 
-Larp-Purple is a Windows x64 compatibility runtime for Xbox Series GDK titles. It loads compatible x86-64 title code, maps GDK services to Windows, and translates graphics commands and shaders for Direct3D 12. It is a fork of [larp-more-better](https://git.gtahub.st/larp-more-better/larp-more-better), built on CuddlyBlanket's larp-frontier.
+Larp-Purple runs compatible Xbox Series X|S games on Windows. Support and performance vary by game and PC. Use your own legally obtained game files.
 
-[Türkçe](README.tr.md) · [Windows preview](https://github.com/24FeiFei1/Larp-Purple/releases/tag/v0.7.0-purple.1) · [SHA-256](https://github.com/24FeiFei1/Larp-Purple/releases/download/v0.7.0-purple.1/SHA256SUMS.txt) · [Build and test](BUILDING.md) · [Benchmarks](BENCHMARKS.md) · [Compatibility](COMPATIBILITY.md) · [Changelog](CHANGELOG.md)
+Larp-Purple is an independent open-source project based on [larp-more-better](https://git.gtahub.st/larp-more-better/larp-more-better) and CuddlyBlanket’s larp-frontier.
+
+[Türkçe](README.tr.md) · [Project website](https://24feifei1.github.io/Larp-Purple/en/) · [Windows downloads](https://github.com/24FeiFei1/Larp-Purple/releases) · [Build and test](BUILDING.md) · [Benchmarks](BENCHMARKS.md) · [Compatibility](COMPATIBILITY.md) · [Changelog](CHANGELOG.md)
 
 [![Stability workflow](https://github.com/24FeiFei1/Larp-Purple/actions/workflows/stability.yml/badge.svg?branch=main)](https://github.com/24FeiFei1/Larp-Purple/actions/workflows/stability.yml)
 
 ## Install on Windows
 
-1. Start with a clean larp-more-better 0.7.0-hotfix2 distribution and a legally obtained title directory. See [compatibility and hardware requirements](COMPATIBILITY.md).
-2. Back up your saves and copy the base installation into a separate test directory.
-3. Download the Windows preview and compare its ZIP hash with the published checksum. Extract it into the test copy and keep the original installation for rollback.
-4. Open `larp-launcher.exe`, select the title directory containing `MicrosoftGame.config` or the title executable, select an existing profile, and click **Play**.
+1. Check the [system requirements and known issues](COMPATIBILITY.md). The current preview requires a clean larp-more-better 0.7.0-hotfix2 installation.
+2. Back up your saves and copy that installation into a separate folder.
+3. Download the Windows ZIP, check it against the release’s `SHA256SUMS.txt` and extract it into the folder you prepared.
+4. Open `larp-launcher.exe`, choose the folder containing your game’s executable or `MicrosoftGame.config`, select a graphics preset and click **Play**.
 
-The preview overlay requires the base distribution's runtime libraries and version metadata. Use `larp-launcher.exe --play --force-v3` to force the standard x86-64-v3 binary in a base folder that contains other CPU variants. Review the release notes before copying saves back. See [installation, package contents and rollback](docs/releases.md).
+Keep the original folder to roll back. If it includes other CPU builds, start the standard build with `larp-launcher.exe --play --force-v3`. [Full setup and rollback instructions](docs/releases.md).
 
 ## Architecture
 
@@ -30,7 +32,7 @@ The preview overlay requires the base distribution's runtime libraries and versi
 
 ## Results and limitations
 
-The preview adds GPU lifetime and fence safety fixes and reduces temporary copies in pipeline storage. A cache record transfer microbenchmark on a Ryzen 5 5600G measured median times of 6.048 ms before and 3.008 ms after. See [the benchmark method and available runtime evidence](BENCHMARKS.md).
+One 138-second test averaged **27.43 FPS** on a Ryzen 5 5600G and RTX 4060 at 1080p with frame generation off. The run covered the opening and an outdoor scene, and launcher checks overlapped the first few seconds. [Test results and settings](BENCHMARKS.md).
 
 Extended gameplay, image comparisons, and the wider hardware matrix are still pending. Device loss under extended play remains under investigation. The [compatibility page](COMPATIBILITY.md) records tested hardware and known limitations, and the [roadmap](ROADMAP.md) tracks upcoming verification.
 
