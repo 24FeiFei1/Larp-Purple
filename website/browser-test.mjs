@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium, devices } from "playwright";
 
-const base = "http://127.0.0.1:4173/Larp-Purple/";
+const base = "https://24feifei1.github.io/Larp-Purple/";
 const browser = await chromium.launch();
 const profiles = {
   desktop: { viewport: { width: 1440, height: 900 } },
@@ -57,6 +57,13 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.equal(await page.locator(".hero-image").evaluate(image => image.decode().then(() => image.naturalWidth)), 1600);
     await page.screenshot({ path: "captures/tr-" + name + ".png", fullPage: true });
+    const normalCss = await page.request.get(base + "style.css");
+    const refreshedCss = await page.request.get(base + "style.css?pages-audit=1800689");
+    assert(normalCss.ok() && refreshedCss.ok());
+    assert.deepEqual(await normalCss.body(), await refreshedCss.body());
+    await page.screenshot({ path: "captures/live-" + name + ".png", fullPage: true });
+    await page.goto(base + "?pages-audit=1800689");
+    await page.screenshot({ path: "captures/live-fresh-" + name + ".png", fullPage: true });
     assert.deepEqual(errors, []);
     console.log(name + ": Turkish and English pages, download URL, chart, assets, navigation and width passed");
     await page.close();
