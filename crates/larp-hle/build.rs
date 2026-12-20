@@ -385,12 +385,14 @@ fn archive(objects: &[PathBuf], lib: &Path) {
 }
 
 fn build_opus(compiler: Compiler, out_dir: &Path) {
+    // Keep normal drive paths for clang-cl. Verbatim Windows paths from
+    // canonicalize break nested includes containing forward slashes.
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
+        .ancestors()
+        .nth(2)
+        .expect("larp-hle must live under crates/")
         .join("third-party")
         .join("opus-1.5.2");
-    let root = root.canonicalize().unwrap_or(root);
     println!("cargo:rerun-if-changed={}", root.display());
     assert!(
         root.join("include").join("opus.h").exists(),
