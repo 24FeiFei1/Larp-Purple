@@ -80,6 +80,14 @@ try {
       assert(await photo.evaluate(image => image.decode().then(() => true)), "Launcher capture must load");
     }
 
+    await page.getByRole("navigation").getByRole("link", { name: "Medya" }).click();
+    await panel("media");
+    assert.match(await page.getByRole("link", { name: "Resmî ekran görüntüleri" }).getAttribute("href"), /rockstargames\.com/);
+    assert.equal(await page.locator(".trailer iframe").count(), 0);
+    await page.route("https://www.youtube-nocookie.com/**", route => route.fulfill({ body: "" }));
+    await page.getByRole("button", { name: "Fragmanı oynat" }).click();
+    assert.match(await page.locator(".trailer iframe").getAttribute("src"), /youtube-nocookie\.com\/embed\//);
+
     await shortcuts.last().click();
     await panel("releases");
     await page.getByRole("link", { name: "EN", exact: true }).click();
@@ -106,7 +114,7 @@ try {
 
     const plain = await browser.newPage({ ...options, javaScriptEnabled: false });
     await plain.goto(base);
-    assert.equal(await plain.locator("main > section:visible").count(), 5);
+    assert.equal(await plain.locator("main > section:visible").count(), 6);
     await plain.close();
   }
 } finally {

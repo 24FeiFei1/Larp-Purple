@@ -4,6 +4,19 @@ import "@material/web/button/outlined-button.js";
 const shortcuts = Array.from(document.querySelectorAll(".nav a"));
 const panels = shortcuts.map(el => document.getElementById(el.hash.slice(1)));
 const translations = document.querySelectorAll(".translations a");
+const playerButton = document.querySelector("[data-trailer-play]");
+if (playerButton) {
+  playerButton.hidden = false;
+  playerButton.addEventListener("click", () => {
+    const player = document.createElement("iframe");
+    player.title = playerButton.dataset.title;
+    player.src = "https://www.youtube-nocookie.com/embed/VQRLujxTm3c";
+    player.allowFullscreen = true;
+    player.referrerPolicy = "strict-origin-when-cross-origin";
+    playerButton.closest("[data-trailer]").replaceChildren(player);
+    player.focus({ preventScroll: true });
+  }, { once: true });
+}
 function sync() {
   const hash = location.hash === "#launcher" ? "#installation" : location.hash;
   const active = Math.max(0, shortcuts.findIndex(el => el.hash === hash));

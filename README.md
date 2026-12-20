@@ -12,6 +12,8 @@ Larp-Purple is an independent open-source project. [Upstream project credits](CR
 
 Larp-Purple brings a Windows launcher, graphics settings and shader diagnostics together. See the [measured hotfix2 comparison](BENCHMARKS.md#comparison-with-hotfix2) for hardware and results.
 
+The [media gallery](https://24feifei1.github.io/Larp-Purple/#media) features [Rockstar Games' official PS5 trailer](https://www.youtube.com/watch?v=VQRLujxTm3c) and links to the [publisher's screenshots](https://www.rockstargames.com/VI/media/screenshots). Larp-Purple's own measurements are in [Benchmarks](BENCHMARKS.md).
+
 ## Install on Windows
 
 Download the newest Windows ZIP from [GitHub Releases](https://github.com/24FeiFei1/Larp-Purple/releases). Back up your saves and check the ZIP against the release’s `SHA256SUMS.txt`.

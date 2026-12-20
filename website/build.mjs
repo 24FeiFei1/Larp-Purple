@@ -38,7 +38,7 @@ const fps = [24.31, 25.05, 23.75, 25.71, 25.12, 25.83, 28.75, 30.73, 31.93, 31.3
 const axisY = value => 194 - value * 4.15;
 const points = fps.map((value, i) => [42 + 476 * i / (fps.length - 1), axisY(value)]);
 const line = points.map(([x, y]) => x + "," + y.toFixed(2)).join(" ");
-const anchors = ["home", "compatibility", "installation", "performance", "releases"];
+const anchors = ["home", "compatibility", "installation", "performance", "media", "releases"];
 const down = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg>';
 const arrow = '<span aria-hidden="true">↗</span>';
 
@@ -60,6 +60,7 @@ const symbols = [
   "M2 4h20v13H2zM8 21h8m-4-4v4",
   "M4 4h6l2 2h8v14h-7l-1 1-1-1H4zM12 6v15",
   "M2 12h5l3-8 4 16 3-8h5",
+  "M2 5h20v14H2zM10 9l5 3-5 3z",
   "M3 11a9 9 0 1 1 2 7M3 4v7h6m3-4v6l4 2"
 ];
 function icon(path) {
@@ -128,7 +129,7 @@ function page(lang, root) {
       </div>
     </section>
     <nav class="wrap nav" aria-label="${tr ? "Bölümler" : "Sections"}">
-      ${anchors.map((id, i) => `<a href="#${id}"><md-ripple></md-ripple>${icon(symbols[i])}${i === 0 ? (tr ? "Ana sayfa" : "Home") : t.nav[i - 1]}</a>`).join("")}
+      ${anchors.map((id, i) => `<a href="#${id}"><md-ripple></md-ripple>${icon(symbols[i])}${id === "home" ? (tr ? "Ana sayfa" : "Home") : id === "media" ? (tr ? "Medya" : "Media") : t.nav[id === "releases" ? 3 : i - 1]}</a>`).join("")}
     </nav>
 
     <section id="compatibility" tabindex="0" class="wrap section">
@@ -164,6 +165,24 @@ function page(lang, root) {
           <p class="muted">${t.chartCaption}</p>
           <p class="comparison">${lang === "tr" ? "Hotfix2 karşılaştırması: 30,02 ve 28,60 FPS. Doku azaltma iki sürümde de kapalıyken 31,22 ve 32,25 FPS. Ölçümler genel bir hız artışı göstermiyor." : "Hotfix2 comparison: 30.02 vs 28.60 FPS. With automatic texture thinning off on both builds: 31.22 vs 32.25 FPS. These tests show no consistent speedup."}</p>
           <a class="text-link" href="${docs}/BENCHMARKS.md">${t.method} ${arrow}</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap section" tabindex="0" id="media">
+      <h2>${tr ? "Medya" : "Media"}</h2>
+      <div class="media-layout">
+        <div class="trailer" data-trailer>
+          <button type="button" class="button" data-trailer-play data-title="${tr ? "Rockstar Games resmî fragmanı" : "Official Rockstar Games trailer"}" hidden>
+            <md-ripple></md-ripple>${icon("M8 5l12 7-12 7z")} ${tr ? "Fragmanı oynat" : "Play trailer"}
+          </button>
+        </div>
+        <div class="media-copy">
+          <h3>${tr ? "Rockstar Games · Resmî fragman" : "Rockstar Games · Official trailer"}</h3>
+          <p class="muted">${tr ? "Rockstar Games’in PlayStation 5’te kaydettiği oynanış ve ara sahneler." : "Gameplay and cutscenes captured by Rockstar Games on PlayStation 5."}</p>
+          <a class="text-link" href="https://www.youtube.com/watch?v=VQRLujxTm3c">${tr ? "YouTube’da izle" : "Watch on YouTube"} ${arrow}</a>
+          <a class="text-link" href="https://www.rockstargames.com/VI/media/screenshots">${tr ? "Resmî ekran görüntüleri" : "Official screenshots"} ${arrow}</a>
+          <a class="text-link" href="#performance">${tr ? "Larp-Purple ölçümleri" : "Larp-Purple benchmarks"} <span aria-hidden="true">→</span></a>
         </div>
       </div>
     </section>
