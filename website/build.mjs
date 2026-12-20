@@ -27,6 +27,7 @@ const checksum = asset(latest, /^SHA256SUMS\.txt$/)?.browser_download_url;
 const tourRelease = releases.find(release => asset(release, /^launcher-tour\.gif$/));
 const launcherTour = asset(tourRelease, /^launcher-tour\.gif$/)?.browser_download_url;
 const tourPoster = asset(tourRelease, /^launcher-tour-poster\.png$/)?.browser_download_url;
+const introGif = releases.map(release => asset(release, /^larp-purple-intro\.gif$/)).find(Boolean)?.browser_download_url;
 const redist = "https://aka.ms/vc14/vc_redist.x64.exe";
 const launcherImage = /^launcher-verified-[\w-]+\.(?:png|webp)$/i;
 const galleryRelease = releases.find(release => release.assets.some(item => launcherImage.test(item.name)));
@@ -175,33 +176,33 @@ function page(lang, root) {
 
     <section class="wrap section" tabindex="0" id="media">
       <h2>${tr ? "Medya" : "Media"}</h2>
-      ${launcherTour && tourPoster ? `<div class="media-layout launcher-tour">
-        <a class="tour-preview" data-tour href="${escape(launcherTour)}">
-          <img src="${escape(tourPoster)}" width="1120" height="700" loading="lazy" alt="">
-          <span class="button">${icon("M8 5l12 7-12 7z")} ${tr ? "Arayüz turunu izle" : "Play launcher tour"}</span>
-        </a>
-        <div class="media-copy">
-          <h3>${tr ? "Larp-Purple Launcher" : "Larp-Purple Launcher"}</h3>
-          <p class="muted">${tr ? "Grafik ve HDR ayarları, kayıt yedekleri ve tanılama araçları tek arayüzde. Buradaki tur, Windows’ta çalışan v0.7.1 arayüzünden alındı." : "Graphics and HDR controls, save backups and diagnostics in one place. This tour uses frames captured from the v0.7.1 Windows launcher."}</p>
-          <a class="text-link" href="${escape(launcherTour)}">${tr ? "GIF’i aç" : "Open GIF"} ${arrow}</a>
-        </div>
-      </div>` : ""}
-      <div class="media-layout">
-        <div class="trailer" data-trailer>
-          <strong aria-hidden="true">Larp-Purple</strong>
-          <div class="transport">
-            <button type="button" class="button" data-trailer-play data-play="${tr ? "Oynat" : "Play"}" data-pause="${tr ? "Duraklat" : "Pause"}" hidden>
-              <md-ripple></md-ripple>${icon("M8 5l12 7-12 7z")} <span>${tr ? "Tanıtımı başlat" : "Start intro"}</span>
-            </button>
-            <input type="range" min="0" max="1000" value="0" aria-label="${tr ? "Zaman çizelgesi" : "Timeline"}" hidden>
+      <div class="media-pair">
+        ${launcherTour && tourPoster ? `<article class="media-layout">
+          <a class="tour-preview" aria-label="${tr ? "Arayüz turunu izle" : "Play launcher tour"}" data-tour href="${escape(launcherTour)}">
+            <img src="${escape(tourPoster)}" width="1120" height="700" loading="lazy" alt="">
+            <span class="button">${icon("M8 5l12 7-12 7z")} ${tr ? "Arayüz turunu izle" : "Play launcher tour"}</span>
+          </a>
+          <div class="media-copy">
+            <h3>${tr ? "Başlatıcı turu" : "Launcher tour"}</h3>
+            <p class="muted">${tr ? "Grafik ve HDR ayarlarını, kayıt yedeklerini ve tanılama araçlarını keşfedin." : "Explore graphics settings, HDR controls, save backups and diagnostics."}</p>
           </div>
-        </div>
-        <div class="media-copy">
-          <h3>${tr ? "Larp-Purple · 3B tanıtım" : "Larp-Purple · 3D intro"}</h3>
-          <p class="muted">${tr ? "Gün batımında Larp-Purple logosunun şekillenişini izleyin. Dokuz saniyelik animasyonu zaman çizelgesiyle kontrol edin." : "Watch the Larp-Purple mark come together at sunset. Drag the timeline to explore the nine-second animation."}</p>
-          <p role="status" data-fallback hidden>${tr ? "3B görünüm açılamadı. Arayüz turunu GIF olarak izleyebilirsiniz." : "3D view unavailable. Try the launcher GIF instead."}</p>
-          <a class="text-link" href="#performance">${tr ? "Larp-Purple ölçümleri" : "Larp-Purple benchmarks"} <span aria-hidden="true">→</span></a>
-        </div>
+        </article>` : ""}
+        <article class="media-layout">
+          <div class="trailer" data-trailer>
+            <strong aria-hidden="true">Larp-Purple</strong>
+            <div class="transport">
+              <button type="button" class="button" data-trailer-play data-play="${tr ? "Oynat" : "Play"}" data-pause="${tr ? "Duraklat" : "Pause"}" hidden>
+                <md-ripple></md-ripple>${icon("M8 5l12 7-12 7z")} <span>${tr ? "Tanıtımı başlat" : "Start intro"}</span>
+              </button>
+              <input type="range" min="0" max="1000" value="0" aria-label="${tr ? "Zaman çizelgesi" : "Timeline"}" hidden>
+            </div>
+          </div>
+          <div class="media-copy">
+            <h3>${tr ? "Larp-Purple tanıtımı" : "Larp-Purple intro"}</h3>
+            <p class="muted">${tr ? "Etkileşimli 3B animasyon · 0:09" : "Interactive 3D animation · 0:09"}</p>
+            <p role="status" data-fallback hidden>${introGif ? `<a class="text-link" href="${escape(introGif)}">${tr ? "Tanıtımı GIF olarak izle" : "Watch the intro as a GIF"} ${arrow}</a>` : (tr ? "Bu tarayıcıda 3B animasyon başlatılamadı." : "This browser couldn’t start the 3D animation.")}</p>
+          </div>
+        </article>
       </div>
     </section>
 

@@ -82,12 +82,18 @@ try {
 
     await page.getByRole("navigation").getByRole("link", { name: "Medya" }).click();
     await panel("media");
+    assert(await page.locator("#media").evaluate(el => el.scrollTop === 0 && el.scrollWidth <= el.clientWidth));
+    if (name === "desktop") {
+      assert(await page.locator("#media").evaluate(el => el.scrollHeight <= el.clientHeight));
+    }
+    await page.screenshot({ path: "captures/media-" + name + ".png", scale: "css" });
     const tour = page.getByRole("link", { name: "Arayüz turunu izle" });
     if (await tour.count()) {
       const picture = tour.locator("img");
       assert.match(await picture.getAttribute("src"), /launcher-tour-poster\.png$/);
       await tour.click();
       assert.match(await picture.getAttribute("src"), /launcher-tour\.gif$/);
+      assert(await tour.locator(".button").isHidden());
       assert(await picture.evaluate(img => img.decode().then(() => true)), "Launcher GIF must load");
     }
     assert.equal(await page.locator(".trailer canvas").count(), 0);
