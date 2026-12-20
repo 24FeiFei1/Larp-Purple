@@ -68,6 +68,7 @@ def windows(lines, start=None, end=None):
                 frames=int(count),
                 p50=number(line, r"median ([\d.]+)"),
                 p95=number(line, r"95th percentile ([\d.]+)"),
+                p99=number(line.split(";", 1)[0], r"99th(?: percentile)? ([\d.]+)"),
                 worst=number(line, r"longest ([\d.]+)"),
             )
         elif row and "dropped per frame:" in line and "ms" not in row:
@@ -92,6 +93,9 @@ def summarize(rows):
         return round(sum(x * w for x, w in pairs) / sum(w for _, w in pairs), 3)
 
     metrics = {k: average(k) for k in (*HOST, *CARD)}
+    # These windows do not contain individual frame samples. A percentile
+    # of their union or a 1% low cannot be reconstructed from them.
+    p99s = [r["p99"] for r in rows if r.get("p99") is not None]
     return dict(
         start=rows[0]["utc"],
         end=rows[-1]["utc"],
@@ -99,6 +103,8 @@ def summarize(rows):
         frames=sum(r["frames"] for r in rows),
         fps=round(1000 / metrics["ms"], 2),
         median_window_p95=statistics.median(r["p95"] for r in rows),
+        median_window_p99=statistics.median(p99s) if p99s else None,
+        windows_with_p99=len(p99s),
         worst=max(r["worst"] for r in rows),
         **metrics,
         coverage={k: sum(r.get(k) is not None for r in rows) for k in metrics},
@@ -111,6 +117,8 @@ if __name__ == "__main__":
     parser.add_argument("start", help="inclusive ISO timestamp with Z or a numeric offset")
     parser.add_argument("end", help="exclusive ISO timestamp with Z or a numeric offset")
     parser.add_argument("output", type=Path)
+    parser.add_argument("--frame-generation", choices=("off", "on", "unknown"), default="unknown",
+                        help="record the verified frame-generation state without scaling FPS")
     args = parser.parse_args()
     try:
         start, end = timestamp(args.start), timestamp(args.end)
@@ -123,6 +131,7 @@ if __name__ == "__main__":
     if not rows:
         parser.error("No complete windows in this UTC range")
     result = summarize(rows)
+    result["frame_generation"] = args.frame_generation
     if any(args.output.with_suffix(ext).exists() for ext in (".csv", ".json")):
         parser.error("Choose a new output name")
     with args.output.with_suffix(".csv").open("x", newline="", encoding="utf-8") as dest:

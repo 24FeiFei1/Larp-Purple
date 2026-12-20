@@ -8,6 +8,18 @@ import frame_report
 
 
 class FrameTests(unittest.TestCase):
+    def test_window_p99_is_optional_and_separate_from_interval_changes(self):
+        prefix = "2026-01-01T00:00:00Z times between presents over 3 frames: median 22, 95th percentile 23,"
+        summary = "40 fps, 25 ms/frame, 100 draws/frame; dropped per frame: 0"
+        lines = []
+        for extra in [" 99th 26,", " 99th percentile 30,", ""]:
+            lines.extend([prefix + extra + " longest 40; change: 99th 7", summary])
+        rows = list(frame_report.windows(lines))
+        self.assertEqual([r["p99"] for r in rows], [26, 30, None])
+        self.assertEqual(frame_report.summarize(rows)["median_window_p99"], 28)
+        self.assertEqual(frame_report.summarize(rows)["windows_with_p99"], 2)
+        self.assertIsNone(frame_report.summarize(rows[-1:])["median_window_p99"])
+
     def test_weight_time_by_frames_and_keep_missing_zones_unknown(self):
         lines = [
             "2026-01-01T00:00:00Z times between presents over 10 frames: median 90, 95th percentile 120, longest 150",
