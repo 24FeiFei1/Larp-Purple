@@ -1406,7 +1406,8 @@ pub(crate) fn shared(p: Pending) -> Arc<Pending> {
 /// shaders is skipped (`LARP_SKIP_PIPELINES`).
 fn queue(p: &Arc<Pending>) {
     // One made and released already has its blob: its first draw makes it.
-    if p.warmed.load(Ordering::Relaxed) {
+    let tier = prewarm_tier();
+    if !tier.replays_history() || p.warmed.load(Ordering::Relaxed) {
         return;
     }
     if super::skipped_shader(&p.shaders).is_none() && !p.shaders.is_empty() {
@@ -1414,7 +1415,7 @@ fn queue(p: &Arc<Pending>) {
             start(p, QUEUED);
         } else if !p.drain_queued.swap(true, Ordering::Relaxed) {
             DEFERRED.fetch_add(1, Ordering::Relaxed);
-            if drains_left_out(prewarm_tier(), deferred_drain) {
+            if drains_left_out(tier, deferred_drain) {
                 QUEUE.defer(p);
             }
         }
@@ -1429,8 +1430,14 @@ enum PrewarmTier {
     Off,
 }
 
+impl PrewarmTier {
+    fn replays_history(self) -> bool {
+        self != Self::Off
+    }
+}
+
 fn drains_left_out(tier: PrewarmTier, drain: impl FnOnce() -> bool) -> bool {
-    tier != PrewarmTier::Off && drain()
+    tier.replays_history() && drain()
 }
 
 static DEFERRED: AtomicU64 = AtomicU64::new(0);
@@ -1599,6 +1606,13 @@ fn listed() {
         return;
     }
     QUEUE.set_hold(true);
+    if !prewarm_tier().replays_history() {
+        // Nothing from the history can be warmed in this tier. Keep blob
+        // lookup on first use, the input release and the commit monitor.
+        LISTED_QUEUED.store(true, Ordering::Relaxed);
+        progress();
+        return;
+    }
     let spawned = std::thread::Builder::new().name("larp-pipelines-listed".into()).spawn(|| {
         let began = Instant::now();
         let catalog = super::created::container_catalog();
@@ -4467,6 +4481,10 @@ mod tests {
 
     #[test]
     fn prewarm_off_leaves_every_pipeline_to_its_first_draw() {
+        assert!(!PrewarmTier::Off.replays_history());
+        for tier in [PrewarmTier::Full, PrewarmTier::Essential, PrewarmTier::Fast] {
+            assert!(tier.replays_history());
+        }
         assert!(!drains_left_out(PrewarmTier::Off, || unreachable!("off never asks for the background drain")));
         assert!(drains_left_out(PrewarmTier::Essential, || true));
         assert!(!drains_left_out(PrewarmTier::Fast, || false));
