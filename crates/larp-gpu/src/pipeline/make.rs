@@ -1471,6 +1471,18 @@ fn say_deferred_drained() {
     });
 }
 
+fn say_deferred_paused(room: Headroom) {
+    static SAID: std::sync::Once = std::sync::Once::new();
+    SAID.call_once(|| {
+        tracing::info!(
+            drained = DRAINED_DEFERRED.load(Ordering::Relaxed),
+            commit_free_mib = ?room.commit.map(|bytes| bytes >> 20),
+            phys_free_mib = ?room.phys_mb(),
+            "pipelines: low memory paused deferred prewarm for the first time"
+        );
+    });
+}
+
 fn prewarm_tier() -> PrewarmTier {
     static TIER: OnceLock<PrewarmTier> = OnceLock::new();
     *TIER.get_or_init(|| {
@@ -2185,6 +2197,7 @@ impl Queue {
 
 struct CompileQueue {
     queue: Mutex<Queue>,
+    deferred_headroom: fn() -> Headroom,
     available: Condvar,
     // The gameplay cap's workers have their own wakeup even when extra
     // workers went idle under the hold or before the present threshold.
@@ -2196,6 +2209,7 @@ impl CompileQueue {
     const fn new() -> Self {
         Self {
             queue: Mutex::new(Queue::new()),
+            deferred_headroom: Headroom::sample,
             available: Condvar::new(),
             extra_available: Condvar::new(),
             phase_waiters: AtomicUsize::new(0),
@@ -2279,13 +2293,17 @@ impl CompileQueue {
             let has_deferred = !queue.deferred.is_empty() && worker < DRAIN_WORKERS;
             if has_deferred && drains_deferred(worker, workers, play_cap, waiting(), bulk, demand_only) {
                 drop(queue);
-                let room = Headroom::sample();
+                let room = (self.deferred_headroom)();
+                let can_drain = room.allows_speculative_compile();
+                if !can_drain {
+                    say_deferred_paused(room);
+                }
                 queue = self.lock();
                 let (workers, bulk) = mode();
                 if !drains_deferred(worker, workers, play_cap, waiting(), bulk, demand_only) {
                     continue;
                 }
-                if !room.short(true) {
+                if can_drain {
                     if let Some(p) = queue.pop_deferred(worker) {
                         return (p, Lane::Deferred);
                     }
@@ -2658,6 +2676,13 @@ impl Headroom {
 
     fn short(&self, throttled: bool) -> bool {
         self.commit.unwrap_or(u64::MAX) < Self::commit_floor(throttled) || self.phys_short(throttled)
+    }
+
+    // Optional prewarm competes with streaming and pipeline retention.
+    // Leave the retention recovery margin intact. Requested work is
+    // picked above this check, even if memory pressure never clears.
+    fn allows_speculative_compile(&self) -> bool {
+        !self.phys_short(true) && self.commit.is_none_or(|bytes| bytes >= DRAWN_RESUME_COMMIT_HEADROOM_BYTES)
     }
 
     fn phys_short(&self, throttled: bool) -> bool {
@@ -4233,6 +4258,21 @@ mod tests {
     }
 
     #[test]
+    fn deferred_compilation_respects_retention_recovery_room() {
+        let mut room = Headroom { phys: PHYS_RESUME_BYTES, commit: Some(COMPILE_RESUME_COMMIT_HEADROOM_BYTES) };
+        assert!(!room.short(true), "ordinary compile may proceed");
+        assert!(!room.allows_speculative_compile());
+        room.commit = Some(DRAWN_RESUME_COMMIT_HEADROOM_BYTES - 1);
+        assert!(!room.allows_speculative_compile());
+        room.commit = Some(DRAWN_RESUME_COMMIT_HEADROOM_BYTES);
+        assert!(room.allows_speculative_compile());
+        room.commit = None;
+        assert!(room.allows_speculative_compile());
+        room.phys -= 1;
+        assert!(!room.allows_speculative_compile());
+    }
+
+    #[test]
     fn the_deferred_drain_is_on_unless_set_to_0() {
         for on in [None, Some(""), Some("1"), Some("on"), Some("yes")] {
             assert!(parse_deferred_drain(on), "{on:?}");
@@ -4271,11 +4311,46 @@ mod tests {
         }
     }
 
+    fn deferred_test_queue(deferred_headroom: fn() -> Headroom) -> Arc<CompileQueue> {
+        Arc::new(CompileQueue { deferred_headroom, ..CompileQueue::new() })
+    }
+
+    #[test]
+    fn deferred_memory_pause_leaves_the_same_pipeline_available_on_demand() {
+        let queue = deferred_test_queue(|| Headroom { phys: PHYS_RESUME_BYTES, commit: Some(1193 << 20) });
+        let p = pending("mesh", "low-memory");
+        queue.defer(&p);
+        let (entered, mode) = std::sync::mpsc::channel();
+        let worker_queue = queue.clone();
+        let worker = std::thread::spawn(move || {
+            worker_queue.next(0, 2, false, || {
+                entered.send(()).unwrap();
+                (2, false)
+            }, || 0, || {}, None)
+        });
+        // The second mode check runs under the lock after sampling. Taking
+        // that lock now waits for the worker to decide whether to drain.
+        for _ in 0..2 {
+            mode.recv_timeout(Duration::from_secs(5)).unwrap();
+        }
+        {
+            let mut queued = queue.lock();
+            assert_eq!(queued.deferred.len(), 1);
+            assert_eq!(queued.push(&p, REQUESTED), Some(true));
+            queue.wake_all();
+        }
+        let (claimed, lane) = worker.join().unwrap();
+        assert_eq!(lane, Lane::Requested);
+        assert!(Arc::ptr_eq(&claimed, &p));
+        assert!(queue.lock().pop_deferred(0).is_none());
+    }
+
     #[test]
     fn a_drainer_rechecks_the_cap_and_bulk_mode_after_sampling_headroom() {
+        let roomy = || Headroom { phys: PHYS_RESUME_BYTES, commit: Some(DRAWN_RESUME_COMMIT_HEADROOM_BYTES) };
         let deferred = pending("mesh", "deferred-recheck");
         for (worker, mode) in [(1, [(4, false), (4, false)]), (0, [(4, false), (4, true)]), (0, [(4, false), (1, false)])] {
-            let queue = Arc::new(CompileQueue::new());
+            let queue = deferred_test_queue(roomy);
             queue.defer(&deferred);
             let calls = Arc::new(AtomicUsize::new(0));
             let popped = {
@@ -4295,7 +4370,7 @@ mod tests {
             assert_eq!(queue.lock().deferred.len(), 1);
         }
 
-        let queue = Arc::new(CompileQueue::new());
+        let queue = deferred_test_queue(roomy);
         queue.defer(&deferred);
         let (drained, lane) = std::sync::mpsc::channel();
         std::thread::spawn({
