@@ -1502,6 +1502,14 @@ pub fn verify_signed(root: &Path, pin: &[u8; 32]) -> Result<Release> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn assert_same_executable(actual: Option<PathBuf>, expected: &Path) {
+        // Windows TEMP can use an 8.3 alias that manifest resolution expands.
+        assert_eq!(
+            actual.map(|path| fs::canonicalize(path).unwrap()),
+            Some(fs::canonicalize(expected).unwrap()),
+        );
+    }
     #[test]
     fn title_manifest_beats_existing_data_and_accepts_exe_hints() -> Result<()> {
         let d = tempfile::tempdir()?;
@@ -1564,7 +1572,7 @@ mod tests {
         )
         .unwrap();
         fs::write(r.join("game-dir.txt"), dir.to_string_lossy().as_bytes()).unwrap();
-        assert_eq!(game(r, &[], &[]), Some(exe));
+        assert_same_executable(game(r, &[], &[]), &exe);
     }
 
     #[test]
@@ -1582,7 +1590,7 @@ mod tests {
         )?;
         let discovered = auto_discover_titles(&launcher_root, &[], &[]);
         assert_eq!(discovered, vec![xbox_content.clone()]);
-        assert_eq!(game(&launcher_root, &[], &[]), Some(exe));
+        assert_same_executable(game(&launcher_root, &[], &[]), &exe);
         Ok(())
     }
 
@@ -1610,7 +1618,7 @@ mod tests {
         assert_eq!(auto_discover_titles(&launcher_root, &[], &[]), Vec::<PathBuf>::new());
         assert_eq!(game(&launcher_root, &[], &[]), None);
         assert_eq!(auto_discover_titles(&launcher_root, &[], &xbox), vec![listed.clone()]);
-        assert_eq!(game(&launcher_root, &[], &xbox), Some(listed.join("Title.exe")));
+        assert_same_executable(game(&launcher_root, &[], &xbox), &listed.join("Title.exe"));
         Ok(())
     }
 
@@ -1764,7 +1772,7 @@ mod tests {
             format!("\u{feff}\"{}\"\r\nignored", dir.display()),
         )?;
         assert_eq!(title_id(root, None), "1234ABCD");
-        assert_eq!(game(root, &[], &[]), Some(dir.join("title.exe")));
+        assert_same_executable(game(root, &[], &[]), &dir.join("title.exe"));
         Ok(())
     }
 
