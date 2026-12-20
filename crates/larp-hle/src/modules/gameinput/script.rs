@@ -21,8 +21,14 @@
 //! RIGHT_SHOULDER, LEFT_STICK, RIGHT_STICK (any case). Each step happens
 //! once, at the first poll at or after its moment; steps due at the same
 //! poll happen in file order. A bad line refuses the whole script.
+//!
+//! `LARP_INPUT_SCRIPT_ANCHOR=post_prewarm` starts the seconds clock at the
+//! pipeline post-warmup callback, before gameplay. Without that callback
+//! (e.g. demand-only mode), the script stays idle. `post_compile` still waits
+//! for gameplay readiness. Frame numbers remain absolute for every anchor.
 
 use std::fmt;
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use super::{
@@ -187,9 +193,27 @@ mod parse_tests {
     }
 }
 
-/// The host's input with the script's pad on host slot 0.
-fn anchor_post_compile(raw: Option<&str>) -> bool {
-    raw.is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "gameplay" | "post_compile"))
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Anchor {
+    ProcessStart,
+    PostPrewarm,
+    PostCompile,
+}
+
+fn parse_anchor(raw: Option<&str>) -> Anchor {
+    match raw.unwrap_or_default().trim().to_ascii_lowercase().as_str() {
+        "gameplay" | "post_compile" => Anchor::PostCompile,
+        "post_prewarm" => Anchor::PostPrewarm,
+        _ => Anchor::ProcessStart,
+    }
+}
+
+// Input polling begins before the pipeline hold is set. An initially
+// unblocked poll does not mean that prewarm has completed.
+static PREWARM_DONE: OnceLock<Instant> = OnceLock::new();
+
+fn mark_prewarm_done() {
+    PREWARM_DONE.get_or_init(Instant::now);
 }
 
 fn parse_isolation(raw: Option<&str>) -> bool {
@@ -241,6 +265,7 @@ impl Source for LockedNeutralPad {
 struct Scripted {
     host: Box<dyn Source>,
     isolated: bool,
+    anchor: Anchor,
     started: Option<Instant>,
     /// Steps still to happen, in file order.
     pending: Vec<Step>,
@@ -257,7 +282,10 @@ impl Scripted {
     /// Brings the script up to now: releases first, so a press made in this
     /// poll is seen down by at least one reading.
     fn advance(&mut self) {
-        let now = Instant::now();
+        self.advance_at(Instant::now(), &PREWARM_DONE);
+    }
+
+    fn advance_at(&mut self, now: Instant, prewarm_done: &OnceLock<Instant>) {
         let buttons = &mut self.buttons;
         self.releases.retain(|&(at, bit)| {
             let due = at <= now;
@@ -270,6 +298,12 @@ impl Scripted {
             return;
         }
         let Some(started) = self.started.or_else(|| {
+            if self.anchor == Anchor::PostPrewarm {
+                let start = *prewarm_done.get()?;
+                tracing::info!(frame = larp_gpu::frame::current(), "input script: anchored at pipeline prewarm completion");
+                self.started = Some(start);
+                return Some(start);
+            }
             if !larp_gpu::gameplay_ready() {
                 return None;
             }
@@ -464,16 +498,23 @@ pub(super) fn init_source(
     };
     match parse(&text) {
         Ok(steps) => {
-            let post_compile = anchor_post_compile(std::env::var("LARP_INPUT_SCRIPT_ANCHOR").ok().as_deref());
+            let anchor = parse_anchor(std::env::var("LARP_INPUT_SCRIPT_ANCHOR").ok().as_deref());
             let isolated = bench_locked
                 || parse_isolation(std::env::var("LARP_INPUT_SCRIPT_ISOLATE_HOST_PAD").ok().as_deref());
             SCRIPT_ISOLATION_ACTIVE.store(isolated, std::sync::atomic::Ordering::Release);
-            let started = (!post_compile).then(process_start);
+            let (label, started) = match anchor {
+                Anchor::ProcessStart => ("process_start", Some(process_start())),
+                Anchor::PostCompile => ("post_compile", None),
+                Anchor::PostPrewarm => {
+                    larp_core::ram_hooks::register_post_warmup(mark_prewarm_done);
+                    ("post_prewarm", None)
+                }
+            };
             let base = if isolated { make_null() } else { make_host() };
             tracing::info!(
                 path = %path.display(),
                 steps = steps.len(),
-                anchor = if post_compile { "post_compile" } else { "process_start" },
+                anchor = label,
                 isolated,
                 process_age_s = format_args!("{:.1}", started.map_or(0.0, |s| s.elapsed().as_secs_f64())),
                 "input script: played on pad slot 0, which is connected from now on"
@@ -481,6 +522,7 @@ pub(super) fn init_source(
             Box::new(Scripted {
                 host: base,
                 isolated,
+                anchor,
                 started,
                 pending: steps,
                 buttons: 0,
@@ -520,6 +562,7 @@ mod tests {
         Scripted {
             host: Box::new(NoPad),
             isolated: false,
+            anchor: Anchor::ProcessStart,
             started: Some(Instant::now()),
             pending: parse(text).unwrap(),
             buttons: 0,
@@ -549,17 +592,43 @@ mod tests {
     }
 
     #[test]
+    fn post_prewarm_anchor_waits_for_completion_and_uses_its_timestamp() {
+        assert_eq!(parse_anchor(Some(" POST_PREWARM ")), Anchor::PostPrewarm);
+        let mut s = scripted("f0 down B\n1s press A 250\n");
+        s.anchor = Anchor::PostPrewarm;
+        s.started = None;
+        let done = OnceLock::new();
+        let start = Instant::now();
+        s.advance_at(start, &done);
+        assert!(s.started.is_none());
+        assert_eq!(s.pending.len(), 2);
+        assert_eq!(s.buttons, 0);
+
+        done.set(start).unwrap();
+        // Even a late first poll must measure delays from the callback.
+        s.advance_at(start + Duration::from_millis(900), &done);
+        assert_eq!(s.started, Some(start));
+        assert_eq!(s.buttons, B);
+        s.advance_at(start + Duration::from_secs(1), &done);
+        assert_eq!(s.buttons, A | B);
+        s.advance_at(start + Duration::from_millis(1250), &done);
+        assert_eq!(s.buttons, B);
+        assert!(s.pending.is_empty());
+    }
+
+    #[test]
     fn post_compile_anchor_holds_until_gameplay_ready_and_defaults_to_process_start() {
-        assert!(!anchor_post_compile(None));
-        assert!(!anchor_post_compile(Some("")));
-        assert!(!anchor_post_compile(Some("process")));
-        assert!(anchor_post_compile(Some("gameplay")));
-        assert!(anchor_post_compile(Some(" post_compile ")));
-        assert!(anchor_post_compile(Some("GAMEPLAY")));
+        for raw in [None, Some(""), Some("process"), Some("unknown")] {
+            assert_eq!(parse_anchor(raw), Anchor::ProcessStart);
+        }
+        for raw in ["gameplay", " post_compile ", "GAMEPLAY"] {
+            assert_eq!(parse_anchor(Some(raw)), Anchor::PostCompile);
+        }
 
         let mut s = Scripted {
             host: Box::new(NoPad),
             isolated: false,
+            anchor: Anchor::PostCompile,
             started: None,
             pending: parse("0s down A
 ").unwrap(),
@@ -600,6 +669,7 @@ mod tests {
         let mut s = Scripted {
             host: Box::new(PanicHost),
             isolated: true,
+            anchor: Anchor::ProcessStart,
             started: Some(Instant::now() - Duration::from_secs(10)),
             pending: parse("0s stick r 0.4 0\n1s stick r 0 0\n1s trigger l 0\n").unwrap(),
             buttons: 0,
