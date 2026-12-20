@@ -6,6 +6,12 @@ const panels = shortcuts.map(el => document.getElementById(el.hash.slice(1)));
 const translations = document.querySelectorAll(".translations a");
 const playerButton = document.querySelector("[data-trailer-play]");
 const trailer = playerButton?.parentElement;
+const tour = document.querySelector("[data-tour]");
+tour?.addEventListener("click", event => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button) return;
+  event.preventDefault();
+  tour.querySelector("img").src = tour.href;
+});
 if (playerButton) {
   playerButton.hidden = false;
   playerButton.addEventListener("click", () => {

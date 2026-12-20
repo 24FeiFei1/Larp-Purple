@@ -24,6 +24,9 @@ const standalone = asset(latest, standaloneFile);
 const packageAsset = standalone || asset(latest, overlayFile);
 const download = packageAsset?.browser_download_url;
 const checksum = asset(latest, /^SHA256SUMS\.txt$/)?.browser_download_url;
+const tourRelease = releases.find(release => asset(release, /^launcher-tour\.gif$/));
+const launcherTour = asset(tourRelease, /^launcher-tour\.gif$/)?.browser_download_url;
+const tourPoster = asset(tourRelease, /^launcher-tour-poster\.png$/)?.browser_download_url;
 const redist = "https://aka.ms/vc14/vc_redist.x64.exe";
 const launcherImage = /^launcher-verified-[\w-]+\.(?:png|webp)$/i;
 const galleryRelease = releases.find(release => release.assets.some(item => launcherImage.test(item.name)));
@@ -171,6 +174,17 @@ function page(lang, root) {
 
     <section class="wrap section" tabindex="0" id="media">
       <h2>${tr ? "Medya" : "Media"}</h2>
+      ${launcherTour && tourPoster ? `<div class="media-layout launcher-tour">
+        <a class="tour-preview" data-tour href="${escape(launcherTour)}">
+          <img src="${escape(tourPoster)}" width="1120" height="700" loading="lazy" alt="">
+          <span class="button">${icon("M8 5l12 7-12 7z")} ${tr ? "Arayüz turunu izle" : "Play launcher tour"}</span>
+        </a>
+        <div class="media-copy">
+          <h3>${tr ? "Larp-Purple Launcher" : "Larp-Purple Launcher"}</h3>
+          <p class="muted">${tr ? "Grafik ve HDR ayarları, kayıt yedekleri ve tanılama araçları tek arayüzde. Buradaki tur, Windows’ta çalışan v0.7.1 arayüzünden alındı." : "Graphics and HDR controls, save backups and diagnostics in one place. This tour uses frames captured from the v0.7.1 Windows launcher."}</p>
+          <a class="text-link" href="${escape(launcherTour)}">${tr ? "GIF’i aç" : "Open GIF"} ${arrow}</a>
+        </div>
+      </div>` : ""}
       <div class="media-layout">
         <div class="trailer" data-trailer>
           <button type="button" class="button" data-trailer-play data-title="${tr ? "Rockstar Games resmî fragmanı" : "Official Rockstar Games trailer"}" hidden>

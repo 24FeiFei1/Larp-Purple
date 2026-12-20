@@ -82,6 +82,14 @@ try {
 
     await page.getByRole("navigation").getByRole("link", { name: "Medya" }).click();
     await panel("media");
+    const tour = page.getByRole("link", { name: "Arayüz turunu izle" });
+    if (await tour.count()) {
+      const picture = tour.locator("img");
+      assert.match(await picture.getAttribute("src"), /launcher-tour-poster\.png$/);
+      await tour.click();
+      assert.match(await picture.getAttribute("src"), /launcher-tour\.gif$/);
+      assert(await picture.evaluate(img => img.decode().then(() => true)), "Launcher GIF must load");
+    }
     assert.match(await page.getByRole("link", { name: "Resmî ekran görüntüleri" }).getAttribute("href"), /rockstargames\.com/);
     assert.equal(await page.locator(".trailer iframe").count(), 0);
     await page.route("https://www.youtube-nocookie.com/**", route => route.fulfill({ body: "" }));

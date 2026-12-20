@@ -4,6 +4,8 @@
 
 [Medya galerisi](https://24feifei1.github.io/Larp-Purple/tr/#media) Rockstar Games’in [resmî PS5 fragmanını](https://www.youtube.com/watch?v=VQRLujxTm3c) ve [ekran görüntülerini](https://www.rockstargames.com/VI/media/screenshots) bir araya getirir. Larp-Purple ölçümleri [test sonuçları](BENCHMARKS.md) sayfasındadır.
 
+[Larp-Purple arayüz turu (GIF)](https://github.com/24FeiFei1/Larp-Purple/releases/download/v0.7.1/launcher-tour.gif) · [Temiz Windows kurulum testi](https://github.com/24FeiFei1/Larp-Purple/actions/workflows/release-smoke.yml)
+
 Larp-Purple, uyumlu Xbox Series X|S oyunlarını Windows’ta çalıştırır. Destek ve performans oyuna ve bilgisayarınıza göre değişir. Yasal olarak edindiğiniz kendi oyun dosyalarınızı kullanın.
 
 Larp-Purple bağımsız ve açık kaynaklı bir projedir. [Kaynak projeler ve katkılar](CREDITS.md).

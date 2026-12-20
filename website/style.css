@@ -186,6 +186,10 @@ footer { margin-top: 2rem; border-top: 1px solid var(--line); }
 .media-copy h3 { margin: 0 0 .5rem; font-size: 1.35rem; line-height: 1.25; }
 .media-copy p { margin-bottom: .9rem; }
 .media-copy .text-link { display: block; width: fit-content; margin-top: .5rem; }
+.launcher-tour { margin-bottom: 2rem; padding-bottom: 2rem; border-bottom: 1px solid var(--line); }
+.tour-preview { display: block; position: relative; border: 1px solid var(--line); }
+.tour-preview img { width: 100%; height: auto; }
+.tour-preview .button { position: absolute; right: .75rem; bottom: .75rem; }
 @media (max-width: 760px) { .media-layout { grid-template-columns: 1fr; } }
 
 /* The static document remains usable when JavaScript is unavailable. */

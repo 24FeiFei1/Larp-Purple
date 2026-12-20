@@ -6,11 +6,15 @@ Larp-Purple runs compatible Xbox Series X|S games on Windows. Support and perfor
 
 Larp-Purple is an independent open-source project. [Upstream project credits](CREDITS.md).
 
-[Türkçe](README.tr.md) · [Project website](https://24feifei1.github.io/Larp-Purple/en/) · [Windows downloads](https://github.com/24FeiFei1/Larp-Purple/releases) · [Build and test](BUILDING.md) · [Benchmarks](BENCHMARKS.md) · [Compatibility](COMPATIBILITY.md) · [Changelog](CHANGELOG.md)
+[Türkçe](README.tr.md) · [Project website](https://24feifei1.github.io/Larp-Purple/) · [Windows downloads](https://github.com/24FeiFei1/Larp-Purple/releases) · [Build and test](BUILDING.md) · [Benchmarks](BENCHMARKS.md) · [Compatibility](COMPATIBILITY.md) · [Changelog](CHANGELOG.md)
 
 [![Stability workflow](https://github.com/24FeiFei1/Larp-Purple/actions/workflows/stability.yml/badge.svg?branch=main)](https://github.com/24FeiFei1/Larp-Purple/actions/workflows/stability.yml)
 
-Larp-Purple brings a Windows launcher, graphics settings and shader diagnostics together. See the [measured hotfix2 comparison](BENCHMARKS.md#comparison-with-hotfix2) for hardware and results.
+Set your graphics and HDR preferences, back up saves, and gather launch diagnostics from one Windows launcher. The standalone package uses verified Direct3D 12 setup, and the source builds on GitHub Actions. [Windows clean install](https://github.com/24FeiFei1/Larp-Purple/actions/workflows/release-smoke.yml) · [Windows build](https://github.com/24FeiFei1/Larp-Purple/actions/workflows/windows-build.yml)
+
+[![Larp-Purple launcher graphics, display and diagnostics tour](https://github.com/24FeiFei1/Larp-Purple/releases/download/v0.7.1/launcher-tour-poster.png)](https://github.com/24FeiFei1/Larp-Purple/releases/download/v0.7.1/launcher-tour.gif)
+
+[Watch the launcher tour (GIF)](https://github.com/24FeiFei1/Larp-Purple/releases/download/v0.7.1/launcher-tour.gif) · [Measured hotfix2 comparison](BENCHMARKS.md#comparison-with-hotfix2)
 
 The [media gallery](https://24feifei1.github.io/Larp-Purple/#media) features [Rockstar Games' official PS5 trailer](https://www.youtube.com/watch?v=VQRLujxTm3c) and links to the [publisher's screenshots](https://www.rockstargames.com/VI/media/screenshots). Larp-Purple's own measurements are in [Benchmarks](BENCHMARKS.md).
 
