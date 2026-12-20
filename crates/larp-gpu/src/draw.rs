@@ -654,8 +654,9 @@ pub(crate) struct State {
     quad_unused: bool,
     /// Diagnostics: the unordered access views bound in the host list
     /// ([`State::note_views`]).
+    // Allocate diagnostic vectors on first use, outside the inline State budget.
     #[cfg(feature = "diagnostics")]
-    views: Views,
+    views: Option<Box<Views>>,
     /// What the host list has: pipeline, depth bias, root signature, heaps.
     host_pipeline: usize,
     host_depth_bias: Option<[f32; 3]>,
@@ -774,6 +775,23 @@ pub(crate) struct State {
 }
 
 const _: () = assert!(std::mem::size_of::<State>() <= 3584);
+
+#[cfg(all(test, feature = "diagnostics"))]
+#[test]
+fn diagnostic_views_are_lazy_and_reset_between_lists() {
+    let mut state = State::default();
+    state.clear();
+    assert!(state.views.is_none());
+    let views = state.views.get_or_insert_with(Default::default);
+    views.indirect = true;
+    views.list = 7;
+    views.keys.push(ViewKey::Range(0, 4));
+    state.clear();
+    let views = state.views.as_ref().unwrap();
+    assert_eq!(views.list, 0);
+    assert!(!views.indirect);
+    assert!(views.keys.is_empty());
+}
 
 #[derive(Clone, Copy)]
 struct HostInputViews {
@@ -4275,7 +4293,9 @@ impl State {
             *quad_unused = false;
         }
         #[cfg(feature = "diagnostics")]
-        views.reuse();
+        if let Some(views) = views {
+            views.reuse();
+        }
         *host_pipeline = 0;
         *host_depth_bias = None;
         *host_roots = [0; 2];
@@ -7032,7 +7052,7 @@ impl State {
     fn note_views(&mut self, list: &HostList, compute: bool, indirect: Option<Option<(u64, u64)>>) {
         let (calls, ordering) = crate::barriers::epochs(list);
         let id = list.id();
-        let mut views = std::mem::take(&mut self.views);
+        let mut views = self.views.take().unwrap_or_default();
         if views.list != id {
             views.bound.clear();
             views.indirect = false;
@@ -7058,7 +7078,7 @@ impl State {
         if views.keys.iter().any(|k| views.bound.iter().any(|b| b.stored == Some(calls) && b.key.meets(k))) {
             crate::barriers::unordered(indirect.is_some());
         }
-        let Views { bound, keys, .. } = &mut views;
+        let Views { bound, keys, .. } = &mut *views;
         for k in keys.iter() {
             match bound.iter_mut().find(|b| b.key == *k) {
                 Some(b) => {
@@ -7070,7 +7090,7 @@ impl State {
                 None => bound.push(Bound { key: *k, ordering, stored: stores.then_some(calls) }),
             }
         }
-        self.views = views;
+        self.views = Some(views);
     }
 
     /// Diagnostics: the unordered access views the bound pipeline's stages
