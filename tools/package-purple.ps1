@@ -5,7 +5,7 @@ param(
     [Parameter(Mandatory)][string]$LauncherPath,
     [Parameter(Mandatory)][string]$NoticesDirectory,
     [Parameter(Mandatory)][string]$OutputDirectory,
-    [Parameter(Mandatory)][ValidatePattern('^v\d+\.\d+\.\d+-purple\.\d+$')][string]$Version,
+    [Parameter(Mandatory)][ValidatePattern('^v\d+\.\d+\.\d+(?:-purple\.\d+)?$')][string]$Version,
     [Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{40}$')][string]$SourceCommit,
     [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$RustVersion,
     [ValidatePattern('^\d+\.\d+\.\d+-hotfix\d+$')][string]$BaseVersion = '0.7.0-hotfix2',
@@ -78,7 +78,7 @@ $runtimeHashes = @{}
 $runtimeDependencies = [ordered]@{}
 $generated = [ordered]@{}
 if ($Mode -eq 'Standalone') {
-    if (!$ReviewedDependencies -or $Version -cnotmatch '^v0\.7\.(0|[1-9]\d*)-purple\.(0|[1-9]\d*)$') {
+    if (!$ReviewedDependencies -or $Version -cnotmatch '^v0\.7\.(0|[1-9]\d*)(?:-purple\.(0|[1-9]\d*))?$') {
         throw 'Standalone requires a reviewed DLL manifest and a launcher-compatible v0.7.x Purple version.'
     }
     # Review the exact source and license of each file before adding it to the JSON manifest.

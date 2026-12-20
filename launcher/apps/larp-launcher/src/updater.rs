@@ -194,7 +194,7 @@ fn winhttp_get(url: &str, max_bytes: usize) -> Result<Vec<u8>> {
         }
         full_path.push(0);
 
-        let ua: Vec<u16> = "LMB-Launcher/0.7.0\0".encode_utf16().collect();
+        let ua: Vec<u16> = concat!("Larp-Purple/", env!("CARGO_PKG_VERSION"), "\0").encode_utf16().collect();
         let h_session = p_open(
             ua.as_ptr(),
             WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,

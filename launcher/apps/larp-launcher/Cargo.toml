@@ -3,7 +3,7 @@ name="larp-launcher"
 description="Larp-Purple desktop launcher"
 license="GPL-3.0-or-later"
 edition="2024"
-version="0.7.0"
+version="0.7.1"
 
 [dependencies]
 larp-ui={workspace=true,features=["soft"]}
