@@ -1103,6 +1103,10 @@ fn crash_page_decodes_device_removed_with_hashes() -> Result<()> {
     let diag = a.crash.clone().unwrap();
     assert_eq!(diag.code_hex, "0x887A0005");
     assert_eq!(diag.faulting_pipelines.len(), 2);
+    let heap = |value| nv_heap::Record::observe(d.path(), "gpu", "driver", "larp.exe", Some(1024), value);
+    a.heap = Some(heap(None)?);
+    assert!(!a.crash_fixes().iter().any(|f| matches!(f, Fix::Heap)));
+    a.heap = Some(heap(Some(512))?);
     let fixes = a.crash_fixes();
     assert_eq!(
         fixes.iter().map(Fix::label).collect::<Vec<_>>(),
@@ -1144,7 +1148,9 @@ fn crash_page_offers_v3_for_illegal_instruction() -> Result<()> {
     let fixes = a.crash_fixes();
     assert!(!fixes.iter().any(|f| matches!(f, Fix::Skip(_))));
     let v3 = fixes.iter().position(|f| *f == Fix::V3).unwrap();
-    assert!(fixes[v3].recommended(&diag) && !fixes[0].recommended(&diag));
+    assert!(fixes[v3].recommended(&diag));
+    assert!(!fixes.contains(&Fix::Heap));
+    assert!(!Fix::Heap.recommended(&diag));
     frame(&mut a)?;
     click(&mut a, CRASH + v3 as u32)?;
     assert!(a.message.contains("x86-64-v3"));

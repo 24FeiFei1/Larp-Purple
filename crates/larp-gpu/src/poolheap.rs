@@ -1026,7 +1026,11 @@ fn tiled_gate(one_heap: bool, tier: i32, nvidia: bool, wine: bool) -> bool {
 
 pub(crate) fn clearable_uav_rtv(desc: &D3D12_RESOURCE_DESC) -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    let enabled = crate::perf_flags::env_bool_default_on(
+    // A shared UAV can be activated without DISCARD to retain its
+    // sibling's bytes. Adding ALLOW_RENDER_TARGET would require full
+    // initialization before a partial copy (D3D12 validation ID 1422).
+    // Keep the experimental promotion opt-in for discard-only workloads.
+    let enabled = crate::perf_flags::env_bool_default_off(
         &ENABLED, "LARP_POOL_CLEARABLE_UAV_RTV", "promote clearable alias UAVs to render targets",
     );
     clearable_uav_format(desc, enabled) && crate::resource::s3_rtv_clear_format(desc.Dimension.0 as u32, desc.Format.0 as u32).is_some()

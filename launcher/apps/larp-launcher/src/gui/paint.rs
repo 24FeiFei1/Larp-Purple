@@ -1153,7 +1153,9 @@ impl AppState {
                 nv_heap::State::Adequate | nv_heap::State::Verified => {
                     format!("OK · {} MB", r.last_read.unwrap_or(r.target))
                 }
-                state => format!("{state:?} · Retry"),
+                nv_heap::State::Requested => "Waiting for driver confirmation".into(),
+                state if r.check_request(true).is_ok() => format!("{state:?} · Retry"),
+                _ => "Restart to check the NVIDIA profile".into(),
             },
             None => self.heap_status.clone(),
         }

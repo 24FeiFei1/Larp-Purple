@@ -200,7 +200,7 @@ enum Job {
     Cleaned(u64),
     Steam,
     Report(PathBuf),
-    Heap(nv_heap::Record),
+    Heap(nv_heap::Record, Result<()>),
     Updated(updater::UpdateApplyReport),
     Cache(u64),
     OldCache(u64),
@@ -1181,9 +1181,11 @@ impl AppState {
                 self.last_report = Some(p.clone());
                 return Ok(Action::Reveal(p));
             }
-            Job::Heap(r) => {
-                self.toast(format!("NVIDIA shader heap · {:?}", r.state), None);
-                self.heap = Some(r)
+            Job::Heap(r, result) => {
+                let state = r.state;
+                self.heap = Some(r);
+                result?;
+                self.toast(format!("NVIDIA shader heap · {state:?}"), None);
             }
             Job::Updated(r) => {
                 if r.awaiting_exit {
@@ -1372,7 +1374,10 @@ impl AppState {
     pub(crate) fn crash_fixes(&self) -> Vec<Fix> {
         self.crash
             .as_ref()
-            .map(|d| launching::fixes(d, self.nvidia()))
+            .map(|d| {
+                let can_fix = self.nvidia() && self.heap.as_ref().is_some_and(|r| r.check_request(true).is_ok());
+                launching::fixes(d, can_fix)
+            })
             .unwrap_or_default()
     }
     fn crash_fix(&mut self, fix: Fix) -> Result<Action> {
@@ -1799,10 +1804,11 @@ impl AppState {
             HEAP => {
                 ensure!(self.writable(), "Read only");
                 let mut r = self.heap.clone().context("No NVIDIA profile")?;
+                let retry = r.state != nv_heap::State::Offer;
+                r.check_request(retry)?;
                 self.start("Updating NVIDIA profile", move |_| {
-                    let retry = r.state != nv_heap::State::Offer;
-                    r.fix_once(&root, &nv_heap::profile_dir()?, retry)?;
-                    Ok(Job::Heap(r))
+                    let result = r.fix_once(&root, &nv_heap::profile_dir()?, retry);
+                    Ok(Job::Heap(r, result))
                 })?
             }
             #[cfg(not(windows))]

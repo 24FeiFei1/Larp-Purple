@@ -34,12 +34,20 @@ pub fn parse_heap(output: &str, leaf: &str) -> Option<u32> {
         if !name.trim().eq_ignore_ascii_case(leaf) {
             return None;
         }
-        let mut tokens = info.split_once("shader heap ")?.1.split_whitespace();
-        let n = tokens.next()?.parse().ok()?;
-        (tokens.next()? == "MiB").then_some(n)
+        Some(info.trim())
     });
-    let n = hits.next()?;
-    hits.next().is_none().then_some(n)
+    let info = hits.next()?;
+    if hits.next().is_some() {
+        return None;
+    }
+    // nvprofile::describe distinguishes the driver's default from a failed query.
+    let heap = info.rsplit_once("shader heap ")?.1;
+    if heap == "not set (the driver's 512 MiB)" {
+        return Some(512);
+    }
+    let mut tokens = heap.split_whitespace();
+    let n = tokens.next()?.parse().ok()?;
+    (tokens.next()? == "MiB").then_some(n)
 }
 pub fn profile_dir() -> Result<PathBuf> {
     let root = std::env::var_os(if cfg!(windows) {
@@ -79,6 +87,10 @@ impl Record {
             state: State::Unknown,
             attempted_at: None,
         };
+        // A concurrent startup probe must not overwrite a pending request.
+        clean(dir)?;
+        fs::create_dir_all(dir)?;
+        let _guard = lock(dir, ".heap.lock")?;
         let p = r.path(dir);
         clean(&p)?;
         let prev = if p.try_exists()? {
@@ -119,6 +131,21 @@ impl Record {
         self.state = State::Declined;
         self.save(dir)
     }
+    pub fn check_request(&self, retry: bool) -> Result<()> {
+        match self.state {
+            State::Offer => {}
+            State::Declined | State::Failed if retry => {}
+            State::Declined | State::Failed => bail!("Select retry to update the NVIDIA profile"),
+            State::Requested => bail!("Waiting for NVIDIA driver confirmation"),
+            State::Adequate | State::Verified => bail!("NVIDIA shader heap is already configured"),
+            State::Unknown => bail!("Cannot verify NVIDIA shader heap. Restart the launcher to check again"),
+        }
+        ensure!(
+            matches!(self.target, 1024 | 2048) && self.last_read.is_some_and(|n| n < self.target),
+            "No verified low NVIDIA shader heap. Restart the launcher to check again"
+        );
+        Ok(())
+    }
     #[cfg(any(windows, test))]
     fn request(
         &mut self,
@@ -126,16 +153,13 @@ impl Record {
         retry: bool,
         action: impl FnOnce() -> Result<Option<u32>>,
     ) -> Result<()> {
-        ensure!(
-            self.state == State::Offer
-                || retry && matches!(self.state, State::Declined | State::Failed)
-        );
-        ensure!(
-            matches!(self.target, 1024 | 2048) && self.last_read.is_some_and(|n| n < self.target)
-        );
+        self.check_request(retry)?;
         let _guard = lock(dir, ".heap.lock")?;
         let current: Self = parse(&read(&self.path(dir), 8192)?)?;
-        ensure!(canonical(&current)? == canonical(self)?);
+        ensure!(
+            canonical(&current)? == canonical(self)?,
+            "NVIDIA profile changed. Restart the launcher to check again"
+        );
         self.state = State::Requested;
         self.attempted_at = Some(time::OffsetDateTime::now_utc().unix_timestamp());
         self.save(dir)?;
@@ -153,7 +177,9 @@ impl Record {
             State::Failed
         };
         self.save(dir)?;
-        result.map(|_| ())
+        result?;
+        ensure!(self.state == State::Verified, "Could not verify the new NVIDIA shader heap");
+        Ok(())
     }
     #[cfg(windows)]
     pub fn fix_once(&mut self, root: &Path, dir: &Path, retry: bool) -> Result<()> {
@@ -302,12 +328,50 @@ mod tests {
                 "larp.exe: shader heap not set (the driver's 512 MiB)",
                 "larp.exe"
             ),
-            None
+            Some(512)
         );
+        for invalid in [
+            "larp.exe: shader heap not set",
+            "larp.exe: shader heap unknown",
+            "larp.exe: shader heap 512 MiB\nlarp.exe: shader heap unknown",
+            "larp-znver5.exe: shader heap not set (the driver's 512 MiB)",
+        ] {
+            assert_eq!(parse_heap(invalid, "larp.exe"), None);
+        }
         assert_eq!(target(Some(0x10de), Some(8704)), Some(1024));
         assert_eq!(target(Some(0x10de), Some(8705)), Some(2048));
         assert_eq!(target(None, None), None)
     }
+    #[test]
+    fn default_heap_can_be_fixed_but_unknown_or_pending_cannot() {
+        let d = tempfile::tempdir().unwrap();
+        let dir = d.path();
+        let observe = |value| Record::observe(dir, "gpu", "driver", "larp.exe", Some(1024), value);
+        let mut r = observe(None).unwrap();
+        assert!(r.request(dir, true, || panic!()).unwrap_err().to_string().contains("Cannot verify"));
+        let default = parse_heap("larp.exe: shader heap not set (the driver's 512 MiB)", "larp.exe");
+        let mut r = observe(default).unwrap();
+        assert_eq!(r.state, State::Offer);
+        r.request(dir, false, || {
+            assert!(observe(default).is_err());
+            Ok(Some(1024))
+        }).unwrap();
+        assert_eq!(r.state, State::Verified);
+        assert!(r.request(dir, true, || panic!()).is_err());
+        r.state = State::Requested;
+        assert!(r.check_request(true).is_err());
+    }
+
+    #[test]
+    fn failed_verification_is_an_error_and_needs_a_fresh_read() {
+        let d = tempfile::tempdir().unwrap();
+        let dir = d.path();
+        let mut r = Record::observe(dir, "gpu", "driver", "larp.exe", Some(1024), Some(512)).unwrap();
+        assert!(r.request(dir, false, || Ok(None)).is_err());
+        assert_eq!(r.state, State::Failed);
+        assert!(r.request(dir, true, || panic!()).is_err());
+    }
+
     #[test]
     fn twenty_restarts() {
         let d = tempfile::tempdir().unwrap();
