@@ -524,7 +524,13 @@ impl PackfileStore {
                     return None;
                 }
                 return Some(match val {
-                    PendingValue::Put(bytes) => ReadOutcome::Hit(bytes.to_vec()),
+                    PendingValue::Put(bytes) => {
+                        // Pin this generation, then release the queue before copying.
+                        // Large reads must not stall the writer or unrelated lookups.
+                        let bytes = Arc::clone(bytes);
+                        drop(pending);
+                        ReadOutcome::Hit(bytes.to_vec())
+                    }
                     PendingValue::Tombstone => ReadOutcome::Miss,
                 });
             }
@@ -3092,6 +3098,20 @@ mod tests {
         let dir = TempDir::new("sparse-index");
         let path = dir.0.join("blobs.index");
         let file = OpenOptions::new().create(true).truncate(true).read(true).write(true).open(&path).unwrap();
+        // NTFS needs an explicit sparse flag before extending the test file.
+        // Otherwise Windows may reserve 256 GiB for this empty fixture.
+        #[cfg(windows)]
+        {
+            let status = std::process::Command::new(
+                std::path::PathBuf::from(std::env::var_os("SystemRoot").unwrap())
+                    .join("System32/fsutil.exe"),
+            )
+            .args(["sparse", "setflag"])
+            .arg(&path)
+            .status()
+            .unwrap();
+            assert!(status.success(), "could not mark test index sparse");
+        }
         let claimed = 256u64 << 30;
         file.set_len(claimed).unwrap();
         assert!(try_load_index(&file, claimed, claimed).unwrap().is_none());

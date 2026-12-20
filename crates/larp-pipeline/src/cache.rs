@@ -135,7 +135,7 @@ impl Cache {
             return Some(bytes);
         }
         let bytes = std::fs::read(self.path_for(key)).ok()?;
-        if let Err(error) = pack.put(*key.as_bytes(), bytes.clone()) {
+        if let Err(error) = pack.put(*key.as_bytes(), bytes.as_slice()) {
             tracing::debug!(%error, key = %key.to_hex(), "cache: legacy entry not copied into the packfile");
         }
         Some(bytes)
@@ -170,7 +170,7 @@ impl Cache {
             .with_context(|| format!("converter {} v{}", converter.id(), converter.version()))?;
         let _zone = larp_tracy::zone!("cache: write");
         let stored = match &self.packfile {
-            Some(pack) => pack.put(*key.as_bytes(), output.clone()),
+            Some(pack) => pack.put(*key.as_bytes(), output.as_slice()),
             None => write_legacy_file(&path, &output),
         };
         if let Err(error) = stored {
@@ -226,7 +226,7 @@ impl Cache {
                 .convert(input)
                 .with_context(|| format!("converter {} v{}", converter.id(), converter.version()))?;
             if let Some(pack) = &self.packfile {
-                let _ = pack.put(*key.as_bytes(), converted.clone());
+                let _ = pack.put(*key.as_bytes(), converted.as_slice());
             }
             converted
         };
@@ -456,6 +456,22 @@ mod tests {
         let pack = cache.packfile().unwrap();
         assert_eq!(pack.get(key.as_bytes()).unwrap(), b"from-legacy");
         assert_eq!(pack.written_records(), 1);
+    }
+
+    #[test]
+    fn queued_output_is_independent_of_the_callers_mutable_buffer() {
+        let dir = TestDir::with_packfile(true);
+        let cache = &dir.0;
+        let converter = TestConverter(|input: &[u8]| Ok(input.to_vec()));
+        for n in [0, 1, 4096, 65536, 1048576] {
+            let input = vec![0x3b; n];
+            let mut returned = cache.get_or_convert_bytes(&converter, &input).unwrap();
+            returned.fill(0xff);
+            let key = CacheKey::new(&converter, &input);
+            assert_eq!(cache.get_bytes(&key).unwrap(), input);
+            cache.flush().unwrap();
+            assert_eq!(cache.get_bytes(&key).unwrap(), input);
+        }
     }
 
     #[test]
