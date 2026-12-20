@@ -12,12 +12,12 @@ Larp-Purple is an independent open-source project based on [larp-more-better](ht
 
 ## Install on Windows
 
-1. Check the [system requirements and known issues](COMPATIBILITY.md). The current preview requires a clean larp-more-better 0.7.0-hotfix2 installation.
-2. Back up your saves and copy that installation into a separate folder.
-3. Download the Windows ZIP, check it against the release’s `SHA256SUMS.txt` and extract it into the folder you prepared.
-4. Open `larp-launcher.exe`, choose the folder containing your game’s executable or `MicrosoftGame.config`, select a graphics preset and click **Play**.
+Download the newest Windows ZIP from [GitHub Releases](https://github.com/24FeiFei1/Larp-Purple/releases). Back up your saves and check the ZIP against the release’s `SHA256SUMS.txt`.
 
-Keep the original folder to roll back. If it includes other CPU builds, start the standard build with `larp-launcher.exe --play --force-v3`. [Full setup and rollback instructions](docs/releases.md).
+- **`-standalone.zip`**. Extract it into an empty folder.
+- **`-windows-x64.zip`**. Copy a clean larp-more-better 0.7.0-hotfix2 installation into a separate folder and extract the ZIP into that copy.
+
+Open `larp-launcher.exe`, select the folder with your game’s executable or `MicrosoftGame.config`, and click **Play**. [System requirements and known issues](COMPATIBILITY.md) · [Full setup and rollback instructions](docs/releases.md).
 
 ## Architecture
 
