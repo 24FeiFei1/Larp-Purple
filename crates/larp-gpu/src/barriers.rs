@@ -218,6 +218,7 @@ const GROUP_BUFFER: u32 = 2;
 
 /// `D3D12_BARRIER_GROUP` as the title builds it.
 #[repr(C)]
+#[derive(Clone, Copy)]
 struct Group {
     kind: u32,
     count: u32,
@@ -226,6 +227,7 @@ struct Group {
 
 /// `D3D12_BUFFER_BARRIER`.
 #[repr(C)]
+#[derive(Clone, Copy)]
 struct BufferRecord {
     sync: [u32; 2],
     access: [u32; 2],
@@ -237,6 +239,7 @@ struct BufferRecord {
 /// `D3D12_TEXTURE_BARRIER`, with its `D3D12_BARRIER_SUBRESOURCE_RANGE`
 /// (first mip, mips, first slice, slices, first plane, planes).
 #[repr(C)]
+#[derive(Clone, Copy)]
 struct TextureRecord {
     sync: [u32; 2],
     access: [u32; 2],
@@ -244,8 +247,20 @@ struct TextureRecord {
     resource: usize,
     sub: [u32; 6],
     flags: u32,
-    _pad: u32,
+    // Trailing ABI padding is not necessarily initialized by the caller.
 }
+const _: () = assert!(size_of::<TextureRecord>() == 64);
+
+/// Guest command streams can be byte-aligned. Forming a typed slice here
+/// would require alignment even when the host CPU supports unaligned loads.
+///
+/// # Safety
+/// The caller supplies `count` readable, initialized records of type `T`.
+unsafe fn guest_records<T: Copy>(ptr: *const u8, count: u32) -> impl Iterator<Item = T> {
+    // SAFETY: the caller guarantees the array extent and record contents.
+    (0..count as usize).map(move |i| unsafe { ptr.cast::<T>().add(i).read_unaligned() })
+}
+
 /// A texture barrier's first mip level when it names every subresource.
 const ALL_SUBRESOURCES: u32 = u32::MAX;
 const _: () = assert!(size_of::<Group>() == 16);
@@ -1251,7 +1266,7 @@ pub(crate) fn read(count: u32, groups: *const u8, read: &mut Read) {
         read.keep(FULL);
     } else {
         // SAFETY: the title passes `count` groups.
-        let groups = unsafe { std::slice::from_raw_parts(groups.cast::<Group>(), count as usize) };
+        let groups = unsafe { guest_records::<Group>(groups, count) };
         #[cfg(feature = "diagnostics")]
         let mut pairs = stats::PAIRS.lock().unwrap_or_else(|e| e.into_inner());
         #[cfg(feature = "diagnostics")]
@@ -1270,9 +1285,7 @@ pub(crate) fn read(count: u32, groups: *const u8, read: &mut Read) {
             match group.kind {
                 GROUP_BUFFER => {
                     // SAFETY: the group holds `count` buffer barriers.
-                    let records = unsafe {
-                        std::slice::from_raw_parts(group.records.cast::<BufferRecord>(), group.count as usize)
-                    };
+                    let records = unsafe { guest_records::<BufferRecord>(group.records, group.count) };
                     #[cfg(feature = "diagnostics")]
                     stats::add(stats::BUFFER_ENTRIES, u64::from(group.count));
                     for r in records {
@@ -1287,9 +1300,7 @@ pub(crate) fn read(count: u32, groups: *const u8, read: &mut Read) {
                 }
                 GROUP_TEXTURE => {
                     // SAFETY: the group holds `count` texture barriers.
-                    let records = unsafe {
-                        std::slice::from_raw_parts(group.records.cast::<TextureRecord>(), group.count as usize)
-                    };
+                    let records = unsafe { guest_records::<TextureRecord>(group.records, group.count) };
                     #[cfg(feature = "diagnostics")]
                     stats::add(stats::TEXTURE_ENTRIES, u64::from(group.count));
                     for r in records {
@@ -1304,7 +1315,7 @@ pub(crate) fn read(count: u32, groups: *const u8, read: &mut Read) {
                                 read.told.push((r.resource, r.layout[1]));
                             }
                         }
-                        read.texture(r);
+                        read.texture(&r);
                     }
                 }
                 _ => {
@@ -1667,7 +1678,7 @@ pub(crate) fn describe(count: u32, groups: *const u8, read: &Read, recorded: &st
         text.push_str(&format!(" {count} groups at {groups:?}: not read"));
     } else {
         // SAFETY: as in `read`.
-        let groups = unsafe { std::slice::from_raw_parts(groups.cast::<Group>(), count as usize) };
+        let groups = unsafe { guest_records::<Group>(groups, count) };
         let mut first = true;
         for group in groups {
             let mut entry = |s: String| {
@@ -1681,9 +1692,7 @@ pub(crate) fn describe(count: u32, groups: *const u8, read: &Read, recorded: &st
                 }
                 GROUP_BUFFER => {
                     // SAFETY: as in `read`.
-                    let records = unsafe {
-                        std::slice::from_raw_parts(group.records.cast::<BufferRecord>(), group.count as usize)
-                    };
+                    let records = unsafe { guest_records::<BufferRecord>(group.records, group.count) };
                     for r in records {
                         let range = if (r.offset, r.size) == (0, u64::MAX) {
                             String::new()
@@ -1699,9 +1708,7 @@ pub(crate) fn describe(count: u32, groups: *const u8, read: &Read, recorded: &st
                 }
                 GROUP_TEXTURE => {
                     // SAFETY: as in `read`.
-                    let records = unsafe {
-                        std::slice::from_raw_parts(group.records.cast::<TextureRecord>(), group.count as usize)
-                    };
+                    let records = unsafe { guest_records::<TextureRecord>(group.records, group.count) };
                     for r in records {
                         let s = r.sub;
                         entry(format!(
@@ -3462,6 +3469,14 @@ fn copied_batch(textures: &[Texture], copied: &[usize], scratch: &mut BatchScrat
 /// SyncAfter of NONE is only legal when no later barrier accesses the range.
 fn prepare_copy_transitions(first: &mut [Texture], to_copy: &[Texture]) {
     for copy in to_copy {
+        // A discarded alias may already have been used in this execution
+        // scope. SYNC_NONE would assert no prior access (D3D12 ID 1417).
+        // Keep UNDEFINED/NO_ACCESS for activation and the companion drain.
+        for entry in first.iter_mut().filter(|t| t.resource == copy.resource && t.sub == copy.sub) {
+            if entry.layout[0] == LAYOUT_UNDEFINED && entry.sync[0] == SYNC_NONE {
+                entry.sync[0] = SYNC_ALL;
+            }
+        }
         if let Some(last) = first.iter_mut().rfind(|t| t.resource == copy.resource && t.sub == copy.sub)
             && last.sync[1] == SYNC_NONE
         {
@@ -4048,7 +4063,6 @@ pub(crate) fn title_transition(list: &HostList, resource: usize, subresource: u3
         resource,
         sub: [subresource, 0, 0, 0, 0, 0],
         flags: 0,
-        _pad: 0,
     };
     let group = Group { kind: GROUP_TEXTURE, count: 1, records: std::ptr::from_ref(&record).cast() };
     title_groups(list, 1, std::ptr::from_ref(&group).cast());
@@ -4593,6 +4607,27 @@ mod s3_fastclear_test;
 mod tests {
     use super::*;
 
+    #[test]
+    fn unaligned_guest_barriers_preserve_ordering() {
+        let mut storage = [0u64; 8];
+        // Both addresses deliberately violate the records' native alignment.
+        let groups = storage.as_mut_ptr().cast::<u8>().wrapping_add(1);
+        let records = groups.wrapping_add(size_of::<Group>());
+        let buffer = BufferRecord {
+            sync: FULL.sync, access: FULL.access, resource: 0, offset: 0, size: u64::MAX,
+        };
+        // SAFETY: the two records fit in the 63 remaining bytes.
+        unsafe {
+            groups.cast::<Group>().write_unaligned(Group { kind: GROUP_BUFFER, count: 1, records });
+            records.cast::<BufferRecord>().write_unaligned(buffer);
+        }
+        let mut out = Read::default();
+        read(1, groups, &mut out);
+        assert_eq!(out.kept, [FULL]);
+        #[cfg(feature = "diagnostics")]
+        assert!(describe(1, groups, &out, "test").contains("buffer 0x0"));
+    }
+
     /// The clears of a barrier's range: each named subresource once (each
     /// takes its own view slot in [`clear_range`], in this order), for all, one
     /// by index, and a range of mips and slices of an array.
@@ -4868,7 +4903,6 @@ mod tests {
             resource: 0x5000,
             sub: WHOLE,
             flags: 0,
-            _pad: 0,
         };
         assert!(!twin_needs_global(&common_dsv));
 
@@ -4879,7 +4913,6 @@ mod tests {
             resource: 0x5000,
             sub: WHOLE,
             flags: 0,
-            _pad: 0,
         };
         assert!(twin_needs_global(&common_cs));
     }
@@ -5906,8 +5939,9 @@ mod tests {
         first[1].sync = layout_only.sync;
         first[1].access = layout_only.access;
         prepare_copy_transitions(&mut first, &scratch.to_copy);
-        assert_eq!(first[0].sync, [SYNC_NONE, SYNC_ALL]);
+        assert_eq!(first[0].sync, [SYNC_ALL, SYNC_ALL]);
         assert_eq!(first[0].access, [ACCESS_NO_ACCESS, ACCESS_COMMON]);
+        assert!(texture_legal(&first[0]));
         assert_eq!(first[0].layout, layout_only.layout);
         assert_eq!(first[0].flags, layout_only.flags);
         assert_eq!(first[1].sync, layout_only.sync, "an unpicked texture keeps the title transition");

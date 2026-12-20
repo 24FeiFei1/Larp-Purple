@@ -112,7 +112,6 @@ impl TitleTexture {
             resource: self.guest() as usize,
             sub: WHOLE,
             flags,
-            _pad: 0,
         }
     }
 }
@@ -386,6 +385,11 @@ fn a_pooled_texture_discarded_for_shaders_reads_zero_on_hardware() {
             "placed in the pool's heap"
         );
 
+        if flags == 0 {
+            // Retained bytes must survive a partial copy. A synthetic RTV
+            // would force a destructive initialization of this alias.
+            assert!(!second.1.desc().Flags.contains(D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET));
+        }
         let list = host.new_list().unwrap();
         list.mark_work();
         title_barrier(&list, first.entry(NOTHING, TARGET, DISCARD));

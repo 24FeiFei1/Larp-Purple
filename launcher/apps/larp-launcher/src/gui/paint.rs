@@ -1410,15 +1410,13 @@ impl AppState {
                     Offer => format!("Ready to apply · {} MiB", r.target),
                     Adequate | Verified => "Already configured".into(),
                     Requested => "Waiting for driver confirmation".into(),
+                    Failed | Declined if r.last_read.is_none() => "Restart to check the NVIDIA profile".into(),
                     Failed => "Update failed · Select to retry".into(),
                     Declined => "Skipped · Select to apply".into(),
                 })
                 .unwrap_or_else(|| self.heap_status.clone())
         };
-        let heap_ok = self.offer()
-            || self.heap.as_ref().is_some_and(|r| {
-                matches!(r.state, nv_heap::State::Failed | nv_heap::State::Declined)
-            });
+        let heap_ok = self.heap.as_ref().is_some_and(|r| r.check_request(true).is_ok());
         let items = [
             (
                 STEAM,

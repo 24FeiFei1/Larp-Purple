@@ -6194,8 +6194,20 @@ fn inflight_tickets_landed(plans: &[&CardPlan]) {
 /// first flight it has not run. A later flight never lands before an
 /// earlier one, whichever queue each ran on, and what follows a flight (its
 /// bottom-of-pipe writes, signals) never before the flight.
-fn landable(line: &[Option<(usize, u64)>], completed: [u64; 2]) -> usize {
-    line.iter().position(|f| f.is_some_and(|(q, f)| f > completed[q])).unwrap_or(line.len())
+fn landable(line: &[Option<(usize, u64)>], completed: [u64; 2]) -> Option<usize> {
+    if completed.contains(&u64::MAX) {
+        return None;
+    }
+    Some(line.iter().position(|f| f.is_some_and(|(q, f)| f > completed[q])).unwrap_or(line.len()))
+}
+
+#[test]
+fn landable_rejects_device_loss_before_publishing_writes_or_signals() {
+    let line = [Some((0, 2)), None, Some((1, 5)), None];
+    assert_eq!(landable(&line, [2, 4]), Some(2));
+    assert_eq!(landable(&line, [2, 5]), Some(4));
+    assert_eq!(landable(&line, [u64::MAX, 4]), None);
+    assert_eq!(landable(&line, [2, u64::MAX]), None);
 }
 
 /// For one plan of copies in the card's memory, with [`late`]: `flags`
@@ -8747,7 +8759,10 @@ fn relay_worker() {
                 }));
                 // SAFETY: plain queries.
                 let completed = host.fences.each_ref().map(|f| unsafe { f.GetCompletedValue() });
-                let n = landable(&scratch.fences, completed);
+                let Some(n) = landable(&scratch.fences, completed) else {
+                    drop(line);
+                    fail(format_args!("device removed at relay fence completion {completed:?}"));
+                };
                 if n == 0 {
                     // The first thing is a flight the card has not run.
                     break Err(scratch.fences[0].unwrap_or((crate::queues::GRAPHICS, 0)));
@@ -8760,15 +8775,7 @@ fn relay_worker() {
             Ok(()) => host.relay_land(&mut scratch, &mut fetch),
             Err((queue, target)) => {
                 let waiting = std::time::Instant::now();
-                // SAFETY: the flight's queue's fence and this thread's event.
-                let waited = unsafe {
-                    host.fences[queue].SetEventOnCompletion(target, event).map(|()| {
-                        wait_card(event, "the relay");
-                    })
-                };
-                if waited.is_err() {
-                    std::thread::sleep(std::time::Duration::from_millis(1));
-                }
+                wait_card(&host.fences[queue], target, event, "the relay");
                 RELAY_STATS[2].fetch_add(waiting.elapsed().as_micros() as u64, Ordering::Relaxed);
             }
         }
@@ -11540,6 +11547,12 @@ impl Host {
             event: HANDLE,
             sent: u64,
         }
+        impl Drop for Own {
+            fn drop(&mut self) {
+                // SAFETY: private event, no pending registration on return.
+                let _ = unsafe { windows::Win32::Foundation::CloseHandle(self.event) };
+            }
+        }
         // SAFETY: D3D12 objects and an event handle, used under the lock.
         unsafe impl Send for Own {}
         static OWN: Mutex<Option<Own>> = Mutex::new(None);
@@ -11580,18 +11593,24 @@ impl Host {
                 }
                 list.Close()?;
                 let cmd = list.cast::<ID3D12CommandList>()?;
-                self.with_queue(crate::queues::GRAPHICS, |graphics| -> windows::core::Result<()> {
-                    crate::residency::execute(graphics, &[Some(cmd)])?;
-                    graphics.Signal(fence, sent)
+                let signal = self.with_queue(crate::queues::GRAPHICS, |graphics| {
+                    crate::residency::execute(graphics, &[Some(cmd)]).map(|()| graphics.Signal(fence, sent))
                 })?;
+                // Only pre-submit failures may return None. After execution
+                // both the allocator and the buffer must outlive the copy.
+                if let Err(e) = signal {
+                    fail(format_args!("could not signal mip read-back fence {sent} ({e})"));
+                }
                 self.card_sent(crate::queues::GRAPHICS);
-                fence.SetEventOnCompletion(sent, event)?;
                 let _waiting = larp_tracy::zone!("wait: the card (a level read back)");
-                wait_card(event, "a mip level read back");
+                wait_card(fence, sent, event, "a mip level read back");
                 Ok(())
             })()
         };
         if let Err(e) = ran {
+            // A failed Close poisons the list. Only pre-submit errors
+            // reach here, so there is no outstanding event registration.
+            *own = None;
             tracing::warn!(error = %e, "mips: a level could not be read back from the card");
             return None;
         }
@@ -11746,9 +11765,8 @@ impl Host {
                 let after = *order;
                 drop(order);
                 self.card_sent(crate::queues::GRAPHICS);
-                fence.SetEventOnCompletion(sent, event)?;
                 let waiting = larp_tracy::zone!("wait: the card (card copies fetched)");
-                wait_card(event, "the relay's fetch");
+                wait_card(&fence, sent, event, "the relay's fetch");
                 drop(waiting);
                 Ok(after)
             })()
@@ -12257,9 +12275,8 @@ impl Host {
                     self.with_queue(crate::queues::GRAPHICS, |q| crate::residency::execute(q, &[Some(cmd)]))?;
                     self.card_sent(crate::queues::GRAPHICS);
                     let value = self.signal(submitted, crate::queues::GRAPHICS)?;
-                    self.fences[crate::queues::GRAPHICS].SetEventOnCompletion(value, self.event)?;
                     let was_working = working(false);
-                    wait_card(self.event, "a submission waited for at once");
+                    wait_card(&self.fences[crate::queues::GRAPHICS], value, self.event, "a submission waited for at once");
                     stood(waiting);
                     working(was_working);
                     Ok(())
@@ -14076,27 +14093,19 @@ impl Host {
             let clock_started = Some(started);
             #[cfg(not(feature = "diagnostics"))]
             let clock_started = card_clock_enabled().then(std::time::Instant::now);
-            // SAFETY: closed lists; the fence and event are ours.
-            unsafe {
+            {
                 stages.clock_to(crate::submitzones::Place::Execute);
-                let waited = self.send_lists(submitted, crate::queues::GRAPHICS, group, None).and_then(|value| {
-                    self.card_sent(crate::queues::GRAPHICS);
-                    self.fences[crate::queues::GRAPHICS].SetEventOnCompletion(value, self.event)
-                });
+                let sent = self.send_lists(submitted, crate::queues::GRAPHICS, group, None);
                 stages.clock_to(crate::submitzones::Place::Sync);
-                match waited {
-                    Ok(()) => {
+                match sent {
+                    Ok(value) => {
+                        self.card_sent(crate::queues::GRAPHICS);
                         working(false);
-                        #[cfg(feature = "diagnostics")]
                         let _waiting = crate::submitzones::within(crate::submitzones::Kind::Landings);
-                        // A submission the card has not finished in 5 s is
-                        // named with what it holds, then waited for as
-                        // before: a title that waits on it gives up
-                        // (the title's watchdog after about 30 s)
-                        // and nothing said which lists were on the card.
+                        let fence = &self.fences[crate::queues::GRAPHICS];
                         #[cfg(feature = "diagnostics")]
-                        if WaitForSingleObject(self.event, 5000) == windows::Win32::Foundation::WAIT_TIMEOUT {
-                            let held = if timing() { &runs[i..=i] } else { &runs[..] };
+                        cardwait::wait(fence, value, self.event, "a host submission", || {
+                            let held = if timing() { &runs[i..=i] } else { runs };
                             tracing::warn!(lists = held.len(), submission = this_submission, "host submission: not finished after 5 s; its lists follow");
                             for (n, run) in held.iter().enumerate() {
                                 let pipelines = run.pipeline_names();
@@ -14108,14 +14117,9 @@ impl Host {
                                     tracing::warn!("  unfinished list {n} command: {}", note.0.chars().take(6000).collect::<String>());
                                 }
                             }
-                            wait_long(self.event, "a host submission");
-                            tracing::warn!(ms = started.elapsed().as_millis(), submission = this_submission, "host submission: finished after all");
-                        }
+                        });
                         #[cfg(not(feature = "diagnostics"))]
-                        {
-                            let _waiting = crate::submitzones::within(crate::submitzones::Kind::Landings);
-                            WaitForSingleObject(self.event, INFINITE);
-                        }
+                        wait_card(fence, value, self.event, "a host submission");
                         if let Some(clock_started) = clock_started {
                             stood(clock_started);
                         }
@@ -17918,59 +17922,12 @@ fn unfinished_flights() {
     say_flights(&flights, "unfinished", 1, false);
 }
 
-/// Diagnostics: the rest of a wait for the card that already took long, in
-/// 1 s slices; a removed host device ends the run here. With vkd3d-proton's
-/// fault report or breadcrumbs on (`VKD3D_CONFIG=fault`, `breadcrumbs`) a
-/// removed device's fences stay where they were (its `command.c`,
-/// `d3d12_device_removed_unblocks_fences`), so the wait would never end.
-#[cfg(feature = "diagnostics")]
-fn wait_long(event: HANDLE, what: &str) {
-    loop {
-        // SAFETY: an event of ours.
-        if unsafe { WaitForSingleObject(event, 1000) } != windows::Win32::Foundation::WAIT_TIMEOUT {
-            return;
-        }
-        // SAFETY: a plain query.
-        if let Some(host) = host()
-            && unsafe { host.device.GetDeviceRemovedReason() }.is_err()
-        {
-            fail(format_args!("host GPU device removed while {what} waited for the card"));
-        }
-    }
-}
-
-/// Waits for `event`, which the card sets at a fence value. With the
-/// debugging aids, a wait of more than 10 s is said (once per wait, and
-/// again when it ends): a title that stops making frames with no other
-/// line then shows whether the card is what it waits for (a shader that
-/// does not end, a fence nothing signals) or not; a removed device found
-/// after that ends the run ([`wait_long`]).
-fn wait_card(event: HANDLE, what: &'static str) {
-    let _noted = crate::stall::doing(crate::stall::Doing::CardWait, 0);
-    #[cfg(feature = "diagnostics")]
-    {
-        let started = std::time::Instant::now();
-        // SAFETY: an event of ours.
-        if unsafe { WaitForSingleObject(event, 10_000) } != windows::Win32::Foundation::WAIT_TIMEOUT {
-            return;
-        }
-        tracing::warn!(what, "card wait: not ended after 10 s");
+fn wait_card(fence: &ID3D12Fence, target: u64, event: HANDLE, what: &'static str) {
+    cardwait::wait(fence, target, event, what, || {
+        tracing::warn!(what, started = started(), finished = finished(), "card wait: not ended after 5 s");
+        #[cfg(feature = "diagnostics")]
         unfinished_flights();
-        wait_long(event, what);
-        tracing::warn!(what, ms = started.elapsed().as_millis() as u64, "card wait: ended after all");
-    }
-    #[cfg(not(feature = "diagnostics"))]
-    {
-        if cardwait::mode() == cardwait::Mode::Off {
-            let _ = what;
-            // SAFETY: an event of ours.
-            unsafe { WaitForSingleObject(event, INFINITE) };
-        } else {
-            cardwait::wait(event, what, || {
-                tracing::warn!(what, started = started(), finished = finished(), "card wait: not ended after 5 s");
-            });
-        }
-    }
+    });
 }
 
 /// Reads title memory at `src` into `dst`; false if a page of it is not
@@ -18228,6 +18185,9 @@ impl Host {
                 note_buffer("read-back", b, size);
             }),
             Err(e) => {
+                if lost_device(e.code()) && made_host().is_some() {
+                    fail(format_args!("device lost allocating {size} bytes for read-back ({e})"));
+                }
                 tracing::warn!(error = %e, size, "host buffers: no read-back buffer");
                 None
             }
@@ -18269,6 +18229,20 @@ impl Host {
         }
         take_pooled_upload_arc(self, Pool::Upload, crate::texevents::ARENA, "texture events' upload memory")
     }
+}
+
+// Retrying an allocation on a lost device can flood the log and bury
+// the original DRED breadcrumbs. Ordinary memory pressure is recoverable.
+fn lost_device(code: windows::core::HRESULT) -> bool {
+    matches!(code, DXGI_ERROR_DEVICE_REMOVED | DXGI_ERROR_DEVICE_HUNG | DXGI_ERROR_DEVICE_RESET)
+}
+
+#[test]
+fn buffer_allocation_distinguishes_device_loss_from_pressure() {
+    assert!(lost_device(DXGI_ERROR_DEVICE_REMOVED));
+    assert!(lost_device(DXGI_ERROR_DEVICE_RESET));
+    assert!(lost_device(DXGI_ERROR_DEVICE_HUNG));
+    assert!(!lost_device(windows::Win32::Foundation::E_OUTOFMEMORY));
 }
 
 #[track_caller]
@@ -18323,6 +18297,9 @@ fn committed_upload_buffer(
             data.cast(),
         )),
         Err(e) => {
+            if lost_device(e.code()) && made_host().is_some() {
+                fail(format_args!("device lost allocating {size} bytes for upload ({e})"));
+            }
             tracing::warn!(error = %e, size, "host buffers: no upload buffer");
             None
         }

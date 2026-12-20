@@ -28,6 +28,7 @@
 //! Enabled by default; set `LARP_RESIDENCY_PRIORITY=0` (or `off`/`false`/`no`)
 //! to disable for A/B testing.
 
+use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
@@ -223,10 +224,17 @@ static PAGING: Mutex<Paging> = Mutex::new(Paging {
     pending: Vec::new(),
 });
 
-thread_local! {
-    static PAGING_EVENT: Option<HANDLE> =
-        // SAFETY: The event is unnamed and its handle stays open for late fence signals.
-        unsafe { CreateEventW(None, false, false, None) }.ok();
+// A timed-out registration can still signal after its thread exits. Keep
+// one event per concurrent waiter, not one leaked handle per thread ever
+// created. A late wake is harmless because wait_until rechecks the fence.
+static PAGING_EVENTS: Mutex<Vec<OwnedHandle>> = Mutex::new(Vec::new());
+
+fn paging_event(pool: &Mutex<Vec<OwnedHandle>>) -> Option<OwnedHandle> {
+    if let Some(event) = pool.lock().unwrap_or_else(|e| e.into_inner()).pop() {
+        return Some(event);
+    }
+    // SAFETY: an unnamed auto-reset event, transferred to a single owner.
+    unsafe { CreateEventW(None, false, false, None).ok().map(|h| OwnedHandle::from_raw_handle(h.0)) }
 }
 
 /// Entries in [`Paging::pending`]: 0 lets [`gate`] and [`settle`] skip the lock.
@@ -569,7 +577,8 @@ fn wait_until(
 ) -> windows::core::Result<()> {
     let mut done = completed();
     if done < value && Instant::now() < deadline {
-        let mut event = PAGING_EVENT.with(|event| *event).filter(|&event| register(event).is_ok());
+        let owned = paging_event(&PAGING_EVENTS);
+        let mut event = owned.as_ref().map(|h| HANDLE(h.as_raw_handle())).filter(|&h| register(h).is_ok());
         let mut spins = 32;
         while done < value {
             let left = deadline.saturating_duration_since(Instant::now());
@@ -589,6 +598,9 @@ fn wait_until(
                 std::thread::sleep(left.min(PAGING_FALLBACK_POLL));
             }
             done = completed();
+        }
+        if let Some(handle) = owned {
+            PAGING_EVENTS.lock().unwrap_or_else(|e| e.into_inner()).push(handle);
         }
     }
     if done < value {
@@ -703,6 +715,26 @@ mod tests {
         assert!(!may_page_async(Some(0), false));
         assert!(!may_page_async(Some(256 << 20), true));
         assert!(!may_page_async(None, true));
+    }
+
+    #[test]
+    fn paging_events_survive_thread_exit_and_late_wakes() {
+        let pool = std::sync::Mutex::new(Vec::new());
+        std::thread::scope(|scope| {
+            let handle = scope.spawn(|| {
+                let event = super::paging_event(&pool).unwrap();
+                let raw = event.as_raw_handle() as usize;
+                pool.lock().unwrap().push(event);
+                raw
+            }).join().unwrap();
+            let reused = super::paging_event(&pool).unwrap();
+            let second = super::paging_event(&pool).unwrap();
+            assert_eq!(reused.as_raw_handle() as usize, handle);
+            assert_ne!(reused.as_raw_handle(), second.as_raw_handle());
+            // SAFETY: the original event is still owned by reused.
+            unsafe { SetEvent(HANDLE(handle as *mut _)) }.unwrap();
+            assert_eq!(unsafe { WaitForSingleObject(HANDLE(second.as_raw_handle()), 0) }, WAIT_TIMEOUT);
+        });
     }
 
     #[test]

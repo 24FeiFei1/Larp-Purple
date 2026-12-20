@@ -409,7 +409,6 @@ impl AliasTex {
             resource: self.guest() as usize,
             sub: WHOLE,
             flags,
-            _pad: 0,
         }
     }
 }
@@ -1206,7 +1205,7 @@ fn s3_pooled_alias_sibling_same_list_reentry_and_pending_barriers() {
     let tex_a = AliasTex(raw_a.clone(), resource::host_copy(raw_a.as_raw().cast()).unwrap());
     let tex_b = AliasTex(raw_b.clone(), resource::host_copy(raw_b.as_raw().cast()).unwrap());
     assert!(tex_a.1.pooled() && tex_b.1.pooled(), "both siblings must be pooled in shared heap");
-    assert!(tex_a.1.s3_upgraded_rtv(), "UAV-only pooled sibling A must be S3-upgraded");
+    assert!(!tex_a.1.s3_upgraded_rtv(), "shared UAV-only siblings must keep their original flags");
     assert_eq!(tex_a.1.clear_color(), None, "S3 creation clear is absent from title metadata");
     assert!(!tex_a.1.is_known_zero_at_birth(), "pooled texture must NEVER be known_zero_at_birth");
 
@@ -1229,7 +1228,7 @@ fn s3_pooled_alias_sibling_same_list_reentry_and_pending_barriers() {
     host.execute(&[&list]);
     drop(list);
 
-    assert!(tex_a.1.cached_zero_copy_plan().is_none(), "pooled Auto must use S3 ROP fast-clear");
+    assert!(tex_a.1.cached_zero_copy_plan().is_some(), "pooled UAV discard must initialize by copy");
     let bytes = readback_bytes(host, &tex_a, UAV_STATE);
     assert!(
         bytes.iter().all(|&b| b == 0),

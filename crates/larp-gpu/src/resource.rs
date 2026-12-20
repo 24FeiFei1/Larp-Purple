@@ -3172,6 +3172,14 @@ fn s3_upgrade_alias_pool_desc(d: &mut ResourceDesc, at: usize) -> bool {
     {
         return false;
     }
+    // A shared UAV can be activated without DISCARD to retain its
+    // sibling's bytes. Adding ALLOW_RENDER_TARGET would require full
+    // initialization before a partial copy (D3D12 validation ID 1422).
+    // Decide identically for pool registration and resource creation,
+    // including pools whose layout may choose sharing later.
+    if crate::cardmem::share_pool() || crate::cardmem::may_share_by_need() {
+        return false;
+    }
     if s3_rtv_clear_format(d.dimension, d.format).is_none() {
         return false;
     }

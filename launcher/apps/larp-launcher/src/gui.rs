@@ -270,7 +270,7 @@ enum Job {
     Cleaned(u64),
     Steam,
     Report(PathBuf),
-    Heap(nv_heap::Record),
+    Heap(nv_heap::Record, Result<()>),
 }
 struct Task {
     worker: std::thread::JoinHandle<Result<Job>>,
@@ -1144,9 +1144,11 @@ impl AppState {
                 )?);
                 return Ok(Action::Reveal(p));
             }
-            Job::Heap(r) => {
-                self.toast(format!("NVIDIA shader heap · {:?}", r.state), None);
-                self.heap = Some(r)
+            Job::Heap(r, result) => {
+                let state = r.state;
+                self.heap = Some(r);
+                result?;
+                self.toast(format!("NVIDIA shader heap · {state:?}"), None);
             }
         }
         if let Some(id) = after {
@@ -1465,10 +1467,11 @@ impl AppState {
             HEAP => {
                 self.check()?;
                 let mut r = self.heap.clone().context("No NVIDIA profile")?;
+                let retry = r.state != nv_heap::State::Offer;
+                r.check_request(retry)?;
                 self.start("Updating NVIDIA profile", move |_| {
-                    let retry = r.state != nv_heap::State::Offer;
-                    r.fix_once(&root, &nv_heap::profile_dir()?, retry)?;
-                    Ok(Job::Heap(r))
+                    let result = r.fix_once(&root, &nv_heap::profile_dir()?, retry);
+                    Ok(Job::Heap(r, result))
                 })?
             }
             _ => {}
