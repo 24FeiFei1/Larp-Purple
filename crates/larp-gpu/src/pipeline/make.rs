@@ -1806,6 +1806,7 @@ fn progress() {
         let mut shown: Option<(u64, u64, bool)> = None;
         let mut last_commit_sample = Instant::now();
         let mut commit_warning_active = false;
+        let mut display = crate::progress::PipelineProgress::new(Instant::now());
         let bench = crate::overlay::ingame::bench_mode(std::env::vars());
         loop {
             std::thread::sleep(Duration::from_millis(250));
@@ -1829,6 +1830,29 @@ fn progress() {
             let loaded = super::blobs::LOADED.load(Ordering::Relaxed).saturating_sub(batch_loaded_from);
             let loading_cache = loaded > 0 && loaded >= compiled;
             let hold = HOLD.load(Ordering::Relaxed);
+            use crate::progress::PipelineDisplay;
+            match display.observe(crate::queue::presented(), waiting, Instant::now()) {
+                PipelineDisplay::Waiting => {
+                    let message = if waiting == 0 {
+                        "Waiting for the next frame".into()
+                    } else if loading_cache {
+                        format!("Loading shader cache ({made} / {of})")
+                    } else {
+                        format!("Compiling pipelines ({made} / {of})")
+                    };
+                    crate::progress::emit("pipeline_wait", made, of, &message);
+                }
+                PipelineDisplay::Resumed => crate::progress::emit("pipeline_resumed", 1, 1, "Rendering resumed"),
+                PipelineDisplay::Startup if hold || waiting > 0 => {
+                    let (phase, message) = if loading_cache {
+                        ("loading_cache", format!("Loading shader cache ({made} / {of})..."))
+                    } else {
+                        ("prewarm", format!("Warming shaders ({made} / {of})..."))
+                    };
+                    crate::progress::emit(phase, made, of, &message);
+                }
+                PipelineDisplay::Rendering | PipelineDisplay::Startup => {}
+            }
             if waiting == 0 {
                 let since = *empty_since.get_or_insert_with(Instant::now);
                 if hold && LISTED_QUEUED.load(Ordering::Relaxed) && since.elapsed() >= HOLD_EMPTY {
@@ -1860,23 +1884,6 @@ fn progress() {
                 }
             } else {
                 empty_since = None;
-            }
-            if hold || waiting > 0 {
-                if loading_cache {
-                    crate::progress::emit(
-                        "loading_cache",
-                        made,
-                        of,
-                        &format!("Loading shader cache ({made} / {of})..."),
-                    );
-                } else {
-                    crate::progress::emit(
-                        "prewarm",
-                        made,
-                        of,
-                        &format!("Warming shaders ({made} / {of})..."),
-                    );
-                }
             }
             let loading_screen = !bench && crate::overlay::ingame::on_loading_screen();
             let look = prewarm_look(hold, waiting, of, loading_screen, show_compile_banner_in_gameplay());

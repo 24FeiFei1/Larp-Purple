@@ -1675,7 +1675,7 @@ impl AppState {
         let m = fit(p, &message, r.w - 160., 16.);
         label(p, &m, r.x + 40., r.y + 196., 16., SUB);
         p.wrap(
-            "The launcher minimizes when the game window opens and comes back when you quit.",
+            "Shader preparation may take longer on the first run. This screen closes when the game resumes drawing.",
             r.x + 40.,
             r.y + 240.,
             r.w - 80.,

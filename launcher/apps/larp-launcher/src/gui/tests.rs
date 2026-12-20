@@ -1091,6 +1091,17 @@ fn launching_hides_on_window_ready_and_restores_on_exit() -> Result<()> {
     write_logs(d.path(), "prewarm-progress.json", r#"{"phase":"window_ready","done":10,"total":10}"#)?;
     assert_eq!(poll_now(&mut a)?, Action::Hide);
     assert_eq!(poll_now(&mut a)?, Action::None);
+    write_logs(
+        d.path(),
+        "prewarm-progress.json",
+        r#"{"phase":"pipeline_wait","done":12,"total":24,"message":"Compiling pipelines (12 / 24)"}"#,
+    )?;
+    assert_eq!(poll_now(&mut a)?, Action::ShowProgress);
+    frame(&mut a)?;
+    assert_eq!(a.launch.as_ref().unwrap().fraction(), Some(0.5));
+    assert_eq!(poll_now(&mut a)?, Action::None);
+    write_logs(d.path(), "prewarm-progress.json", r#"{"phase":"pipeline_resumed","done":1,"total":1}"#)?;
+    assert_eq!(poll_now(&mut a)?, Action::Hide);
     let mut c = store::load_lmb(d.path())?;
     c.graphics.heatwave = !a.cfg.graphics.heatwave;
     store::save_lmb(d.path(), &c, "in game")?;

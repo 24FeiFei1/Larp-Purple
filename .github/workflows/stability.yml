@@ -44,7 +44,7 @@ jobs:
         run: cargo test --locked -p larp-pipeline --lib
       - name: Driver identity and CPU fence regressions
         run: |
-          cargo test --locked -p larp-gpu --lib --features diagnostics -- legacy_windows_blobs_are_ignored_and_incomplete_identity_reuses_only_memory wake_requires_real_completion_before_reuse diagnostic_views_are_lazy_and_reset_between_lists startup_compute_keys_are_used_only_before_local_history_exists the_fast_tier_prewarms_dispatched_compute_culling_bake_and_drawn_and_falls_back_to_essential
+          cargo test --locked -p larp-gpu --lib --features diagnostics -- legacy_windows_blobs_are_ignored_and_incomplete_identity_reuses_only_memory wake_requires_real_completion_before_reuse diagnostic_views_are_lazy_and_reset_between_lists startup_compute_keys_are_used_only_before_local_history_exists the_fast_tier_prewarms_dispatched_compute_culling_bake_and_drawn_and_falls_back_to_essential pipeline_pause_keeps_status_visible_until_a_new_present
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cargo test --locked -p larp-game --lib seed_pipelines::tests
       - name: Settings and launcher library tests

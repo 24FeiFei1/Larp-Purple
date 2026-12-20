@@ -176,6 +176,7 @@ pub enum Action {
     Draft(String),
     DeveloperMode,
     Hide,
+    ShowProgress,
     Restore,
     Quit,
 }
@@ -1262,8 +1263,13 @@ impl AppState {
         if now >= l.next_read {
             l.next_read = now + Duration::from_millis(125);
             if let Some(p) = launch::read_prewarm_progress(&root) {
-                let ready = p.phase == "window_ready";
+                let ready = matches!(p.phase.as_str(), "window_ready" | "pipeline_resumed");
+                let stalled = p.phase == "pipeline_wait";
                 l.progress = Some(p);
+                if stalled && l.hidden {
+                    l.hidden = false;
+                    return Ok(Some(Action::ShowProgress));
+                }
                 if ready && !l.hidden {
                     l.hidden = true;
                     return Ok(Some(Action::Hide));

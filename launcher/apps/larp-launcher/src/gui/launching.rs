@@ -49,6 +49,8 @@ impl Launch {
         match self.progress.as_ref().map(|p| p.phase.as_str()) {
             None | Some("") => "Starting the game".into(),
             Some("window_ready") => "Game window open".into(),
+            Some("pipeline_wait") => "Preparing the next frame".into(),
+            Some("pipeline_resumed") => "Rendering resumed".into(),
             Some(other) => {
                 let words = other.replace(['_', '-'], " ");
                 let mut chars = words.chars();

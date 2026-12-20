@@ -1,6 +1,7 @@
 //! Atomic JSON startup & shader-prewarm progress writer (`--progress-file` / `LARP_PROGRESS_FILE`).
 //!
-//! Polled by `larp-launcher.exe` on the Launching screen until `phase == "window_ready"`.
+//! Polled by the launcher while it supervises the game, including pauses
+//! in presentation caused by pipeline work after the window opens.
 //! Zero external dependencies; writes atomically via sibling temp file + `sync_all` + replace,
 //! throttled to ~4 Hz within the same phase and immediate on phase transitions.
 
@@ -11,6 +12,45 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 const THROTTLE: Duration = Duration::from_millis(250);
+const PIPELINE_PAUSE: Duration = Duration::from_secs(2);
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum PipelineDisplay {
+    Startup,
+    Rendering,
+    Waiting,
+    Resumed,
+}
+
+pub(crate) struct PipelineProgress {
+    frame: u64,
+    last_present: Instant,
+    is_waiting: bool,
+}
+
+impl PipelineProgress {
+    pub(crate) fn new(now: Instant) -> Self {
+        Self { frame: 0, last_present: now, is_waiting: false }
+    }
+
+    pub(crate) fn observe(&mut self, frame: u64, queued: u64, now: Instant) -> PipelineDisplay {
+        if frame == 0 {
+            return PipelineDisplay::Startup;
+        }
+        if frame != self.frame {
+            self.frame = frame;
+            self.last_present = now;
+            if std::mem::take(&mut self.is_waiting) {
+                return PipelineDisplay::Resumed;
+            }
+        }
+        if self.is_waiting || (queued > 0 && now.duration_since(self.last_present) >= PIPELINE_PAUSE) {
+            self.is_waiting = true;
+            return PipelineDisplay::Waiting;
+        }
+        PipelineDisplay::Rendering
+    }
+}
 
 struct ProgressState {
     path: PathBuf,
@@ -175,6 +215,20 @@ fn replace_file(src: &Path, dst: &Path) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pipeline_pause_keeps_status_visible_until_a_new_present() {
+        let now = Instant::now();
+        let mut p = PipelineProgress::new(now);
+        assert_eq!(p.observe(0, 20, now), PipelineDisplay::Startup);
+        assert_eq!(p.observe(1, 20, now), PipelineDisplay::Rendering);
+        assert_eq!(p.observe(2, 20, now + Duration::from_secs(1)), PipelineDisplay::Rendering);
+        assert_eq!(p.observe(2, 0, now + Duration::from_secs(3)), PipelineDisplay::Rendering);
+        assert_eq!(p.observe(2, 1, now + Duration::from_secs(4)), PipelineDisplay::Waiting);
+        assert_eq!(p.observe(2, 0, now + Duration::from_secs(5)), PipelineDisplay::Waiting);
+        assert_eq!(p.observe(3, 1, now + Duration::from_secs(6)), PipelineDisplay::Resumed);
+        assert_eq!(p.observe(4, 1, now + Duration::from_secs(7)), PipelineDisplay::Rendering);
+    }
 
     #[test]
     fn formats_valid_escaped_json_and_emits_atomically() {
