@@ -25,9 +25,10 @@ try {
     assert.equal(await page.getByRole("heading", { level: 1 }).innerText(), "Larp-Purple");
     assert.match(await page.locator("[data-download]").getAttribute("href"),
       /^https:\/\/github\.com\/24FeiFei1\/Larp-Purple\/releases\/download\/[^/]+\/Larp-Purple-[^/]+-windows-x64\.zip$/);
-    const chart = page.getByRole("img", { name: "11 ölçüm aralığında ortalama FPS" });
-    assert.equal(await chart.locator("circle").count(), 11);
+    const chart = page.getByRole("img", { name: "27 ölçüm aralığında ortalama FPS" });
+    assert.equal(await chart.locator("circle").count(), 27);
     const photos = page.locator("img.capture");
+    assert(await photos.count() >= 2, "Both public launcher captures are required");
     for (const photo of await photos.all()) {
       await photo.scrollIntoViewIfNeeded();
       assert(await photo.evaluate(image => image.decode().then(() => true)), "Launcher capture must load");

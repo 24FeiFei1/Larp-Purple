@@ -16,12 +16,15 @@ const latest = releases.find(release => asset(release, packageFile));
 const download = asset(latest, packageFile);
 const checksum = asset(latest, /^SHA256SUMS\.txt$/);
 const launcherImages = releases.flatMap(release => release.assets)
-  .filter(item => /^launcher-[\w-]+\.(?:png|webp)$/i.test(item.name));
+  .filter(item => /^launcher-[\w-]+\.(?:png|webp)$/i.test(item.name))
+  .sort((a, b) => a.name.localeCompare(b.name));
 const escape = value => String(value).replace(/[&<>"']/g, char =>
   ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[char]);
 
 // Window FPS = frame count divided by summed present intervals in seconds.
-const fps = [28.75, 30.73, 31.93, 31.31, 31.67, 32.64, 30.62, 33.77, 33.20, 31.82, 31.74];
+const fps = [24.31, 25.05, 23.75, 25.71, 25.12, 25.83, 28.75, 30.73, 31.93, 31.31, 31.67, 32.64,
+  30.62, 33.77, 33.20, 31.82, 31.74, 31.72, 29.39, 26.18, 25.43, 26.52, 19.12, 17.61,
+  27.34, 20.91, 19.19];
 const axisY = value => 194 - value * 4.15;
 const points = fps.map((value, i) => [42 + 476 * i / (fps.length - 1), axisY(value)]);
 const line = points.map(([x, y]) => x + "," + y.toFixed(2)).join(" ");
@@ -38,7 +41,7 @@ function chart(t, lang) {
     <polygon points="42,194 ${line} 518,194" fill="url(#chart-fill)"/>
     <polyline points="${line}" stroke="#bc9bff" stroke-width="3" stroke-linejoin="round" fill="none"/>
     ${points.map(([x, y], i) => `<circle cx="${x}" cy="${y.toFixed(2)}" r="3" fill="#e5d5ff"><title>${i + 1} · ${fps[i].toLocaleString(lang, { maximumFractionDigits: 2 })} FPS</title></circle>`).join("")}
-    <text x="42" y="218">1</text><text x="280" y="218" text-anchor="middle">${t.window}</text><text x="518" y="218" text-anchor="end">11</text>
+    <text x="42" y="218">1</text><text x="280" y="218" text-anchor="middle">${t.window}</text><text x="518" y="218" text-anchor="end">${fps.length}</text>
   </svg>`;
 }
 
@@ -91,7 +94,7 @@ function page(lang) {
           ${chart(t, lang)}
         </figure>
         <div>
-          <dl class="metrics"><div><dt>${t.average}</dt><dd>${(31.65).toLocaleString(lang)}</dd></div><div><dt>${t.low}</dt><dd>${(17.15).toLocaleString(lang)}</dd></div><div><dt>${t.frames}</dt><dd>${(1769).toLocaleString(lang)}</dd></div></dl>
+          <dl class="metrics"><div><dt>${t.average}</dt><dd>${(27.43).toLocaleString(lang)}</dd></div><div><dt>${t.low}</dt><dd>${(9.8).toLocaleString(lang, {minimumFractionDigits: 2})}</dd></div><div><dt>${t.frames}</dt><dd>${(3781).toLocaleString(lang)}</dd></div></dl>
           <p class="conditions">${t.settings}<br>${t.scene}</p>
           <p class="muted">${t.chartCaption}</p>
           <a class="text-link" href="${docs}/BENCHMARKS.md">${t.method} ${arrow}</a>
