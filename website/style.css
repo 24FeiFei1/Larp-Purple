@@ -193,3 +193,33 @@ footer { margin-top: 2rem; border-top: 1px solid var(--line); }
   .console .hero { margin-top: 88px; }
   .console .product { padding-block: 1rem; }
 }
+
+@media (min-width: 1000px) and (min-height: 640px) {
+  .console main { grid-template-rows: minmax(0, 1fr) auto; }
+  .console .nav { gap: 1rem; padding-block: 1rem clamp(1.25rem, 4vh, 2.6rem); }
+  .console .nav a { min-height: clamp(76px, 11vh, 104px); border-radius: 16px; }
+  .console main > .section {
+    margin-top: 88px;
+    padding: clamp(2rem, 6vh, 4rem) clamp(1.25rem, 4.5vw, 4.5rem) 2rem;
+    border-top: 1px solid var(--line);
+    background: linear-gradient(135deg, #17131e, var(--ink) 58%);
+    scrollbar-gutter: stable;
+  }
+  .console main > .section > h2 {
+    margin-bottom: 1.8rem;
+    font-size: clamp(2.25rem, 3.35vw, 3.65rem);
+    letter-spacing: -.045em;
+  }
+  .console #compatibility, .console #installation { max-width: 1280px; }
+  .console .specs, .console .steps { max-width: 66ch; }
+  .console .specs div { grid-template-columns: 8.5rem 1fr; }
+  .console .release-row { grid-template-columns: 1fr 12rem auto; }
+  .console .showcase { background: transparent; border-bottom: none; }
+  .console .showcase .wrap { width: 100%; padding-block: 1.5rem .5rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .console main > .section:not([hidden]) { animation: panel-in .19s ease-out; }
+}
+@keyframes panel-in {
+  from { opacity: .72; transform: translateY(4px); }
+}
