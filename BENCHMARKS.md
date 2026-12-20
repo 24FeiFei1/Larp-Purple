@@ -38,7 +38,9 @@ Three game tests did not justify enabling experimental GPU paths. The command li
 
 A fresh standalone installation on the same RTX 4060 PC reached the title's first-run screens at 1920×1080 with Frame Generation off. With an isolated cache and prewarm disabled, the first world transition still went at least 60 seconds without starting a frame. The shader progress count continued to rise, the NVIDIA pipeline compiler was active, and Windows commit headroom fell to 3,611 MiB. The front-end window reported “Not Responding” during that interval.
 
-A 1280×720 Series S trial with DLSS Performance and 2× Frame Generation requested remained at the opening screen, where Streamline reported that it was paused. A subsequent 1920×1080 Series S trial with DLSS Balanced and 2× Frame Generation requested reached the loading artwork and continued compiling. Neither produced a comparable gameplay sample. Opening-screen FPS and requested multipliers are excluded from the benchmark results.
+A 1280×720 trial with DLSS Performance and 2× Frame Generation requested remained at the opening screen, where Streamline reported that it was paused. A subsequent 1920×1080 trial with DLSS Balanced and 2× Frame Generation requested reached the loading artwork and continued compiling. The runtime reported Series X for both. Neither produced a comparable gameplay sample. Opening-screen FPS and requested multipliers are excluded from the benchmark results.
+
+Repeating the 1080p test with a copy of the compatible local cache reached the rendered opening sequence. The startup pause remained visible while the driver recreated pipeline objects from cached blobs. In one 31-second excerpt across six reports the engine rendered about **24.8 FPS**, peaking at **33.2 FPS** over one five-second window. All 30 Streamline reports in that excerpt showed 2.00 presents per real frame. That gives an estimated **49.6 FPS average and 66.4 FPS peak including generated frames** for the excerpt. These are estimates from engine and Streamline telemetry, with a warm cache and no paired Frame Generation off run for this excerpt.
 
 ## How to compare builds
 

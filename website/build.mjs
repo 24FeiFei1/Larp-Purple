@@ -167,6 +167,7 @@ function page(lang, root) {
           <p class="conditions">${t.settings}<br>${t.scene}</p>
           <p class="muted">${t.chartCaption}</p>
           <p class="comparison">${lang === "tr" ? "Hotfix2 karşılaştırması: 30,02 ve 28,60 FPS. Doku azaltma iki sürümde de kapalıyken 31,22 ve 32,25 FPS. Ölçümler genel bir hız artışı göstermiyor." : "Hotfix2 comparison: 30.02 vs 28.60 FPS. With automatic texture thinning off on both builds: 31.22 vs 32.25 FPS. These tests show no consistent speedup."}</p>
+          <p class="comparison">${tr ? "<strong>2× Frame Generation ile 66,4 FPS tahmini zirve.</strong> RTX 4060, 1080p, Series X, DLSS Balanced ve hazır önbellek. Açılış sahnesindeki 31 saniyelik örnekte ortalama 24,8 gerçek FPS, üretilen karelerle tahmini 49,6 FPS." : "<strong>Estimated 66.4 FPS peak with 2× Frame Generation.</strong> RTX 4060, 1080p, Series X, DLSS Balanced and a warm cache. The 31-second opening sample averaged 24.8 rendered FPS and an estimated 49.6 FPS including generated frames."}</p>
           <a class="text-link" href="${docs}/BENCHMARKS.md">${t.method} ${arrow}</a>
         </div>
       </div>
