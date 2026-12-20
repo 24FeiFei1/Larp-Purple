@@ -1602,15 +1602,6 @@ pub fn v07_env(root: &Path, cfg: &LmbConfig, host: &Host) -> Result<(Map<String>
         }
     }
 
-    // Bound concurrent PSO builds on a 16 GiB host. Never reduce texture levels.
-    if cfg.meta.profile == "purple-60"
-        && !["LARP_PRELOAD_THREADS", "LARP_PIPELINE_WORKERS", "LARP_PRELOAD_CPU"]
-            .iter()
-            .any(|key| host.inherited.contains_key(*key) || cfg.overrides.contains_key(*key))
-    {
-        out.insert("LARP_PRELOAD_THREADS".into(), "4".into());
-    }
-
     // Apply explicit [overrides] last (locking env vars; empty value unsets).
     for (k, v) in &cfg.overrides {
         let key = k.trim().to_ascii_uppercase();
@@ -2114,22 +2105,6 @@ mod tests {
         }
         assert_eq!(vars["LARP_FRAME_PACING"], "static");
         assert!(!vars.contains_key("LARP_FRAME_RATE"));
-        Ok(())
-    }
-
-    #[test]
-    fn purple_worker_limit_is_scoped_and_overridable() -> Result<()> {
-        let d = tempfile::tempdir()?;
-        let host = Host::default();
-        let mut cfg = LmbConfig::default();
-        let key = "LARP_PRELOAD_THREADS";
-        cfg.apply_profile("purple-60")?;
-        assert_eq!(v07_env(d.path(), &cfg, &host)?.0[key], "4");
-        cfg.overrides.insert(key.into(), "2".into());
-        assert_eq!(v07_env(d.path(), &cfg, &host)?.0[key], "2");
-        cfg.overrides.clear();
-        cfg.apply_profile("series-x")?;
-        assert!(!v07_env(d.path(), &cfg, &host)?.0.contains_key(key));
         Ok(())
     }
 

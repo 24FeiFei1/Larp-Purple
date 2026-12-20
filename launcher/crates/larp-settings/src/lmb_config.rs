@@ -665,7 +665,6 @@ impl LmbConfig {
             "low-end" | "low-end pc" | "low-end (6 gb)" | "low" => Some("low-end"),
             "series-s" | "series s" | "series s (xss)" | "xss" => Some("series-s"),
             "series-x" | "series x" | "series x (xsx)" | "xsx" => Some("series-x"),
-            "purple-60" | "series x — optimized 60 fps (rtx 4060 / zen 3)" => Some("purple-60"),
             "ps5-pro" | "ps5 pro" => Some("ps5-pro"),
             "high-end" | "high-end pc" | "high end pc" | "cinematic" | "ultra" => Some("high-end"),
             "default" | "auto" => Some("ps5-pro"),
@@ -840,7 +839,7 @@ impl LmbConfig {
                 self.graphics.low_memory = "auto".into();
                 self.graphics.ui_half = "default".into();
             }
-            "series-x" | "purple-60" => {
+            "series-x" => {
                 self.meta.console = "series-x".into();
                 self.display.frame_rate = 0;
                 self.graphics.upscaler = "dlss".into();
@@ -850,10 +849,6 @@ impl LmbConfig {
                 self.graphics.reflex = "boost".into();
                 self.graphics.low_memory = "auto".into();
                 self.graphics.ui_half = "default".into();
-                if profile == "purple-60" {
-                    self.graphics.frame_generation = "off".into();
-                    self.graphics.vram_limit = "90".into();
-                }
             }
             "ps5-pro" => {
                 self.meta.console = "series-x".into();
@@ -2038,23 +2033,6 @@ my_list = [\"a\", \"b\"]\n";
                 (key.to_string(), value.to_string())
             })
             .collect()
-    }
-
-    #[test]
-    fn purple_keeps_series_x_quality_and_does_not_leak_into_other_presets() {
-        let mut cfg = LmbConfig::default();
-        cfg.set_resolution("1920x1080");
-        let mut expected = cfg.clone();
-        expected.apply_profile("series-x").unwrap();
-        cfg.apply_profile("Series X — Optimized 60 FPS (RTX 4060 / Zen 3)").unwrap();
-        let original = expected.clone();
-        expected.meta.profile = "purple-60".into();
-        expected.graphics.frame_generation = "off".into();
-        expected.graphics.vram_limit = "90".into();
-        assert_eq!(cfg, expected);
-        assert_eq!(LmbConfig::parse(&cfg.serialize()).unwrap(), expected);
-        cfg.apply_profile("series-x").unwrap();
-        assert_eq!(cfg, original);
     }
 
     #[test]

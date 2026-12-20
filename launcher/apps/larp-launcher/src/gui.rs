@@ -36,13 +36,12 @@ pub(crate) use launching::GameProcess;
 use launching::{Fix, Launch, Outcome};
 use rows::{Kind, ROWS, Section};
 
-pub(crate) const PRESETS: [(&str, &str, &str); 6] = [
+pub(crate) const PRESETS: [(&str, &str, &str); 5] = [
     ("low-end", "Low-End PC", "30 fps cap"),
     ("series-s", "Series S", "Balanced · 2× frame gen"),
     ("series-x", "Series X", "Quality · 2× frame gen"),
     ("ps5-pro", "PS5 Pro", "Balanced RR · 2× frame gen"),
     ("high-end", "High-End PC", "RR + 2× frame gen"),
-    ("purple-60", "Series X · 60 target", "RTX 4060 / Zen 3 · FG off"),
 ];
 const TABS: [&str; 5] = [
     "Home",
@@ -1567,7 +1566,7 @@ impl AppState {
                     self.toast("Stopping the game…".into(), None);
                 }
             }
-            PRESET..=15 => self.preset((id - PRESET) as usize)?,
+            PRESET..=14 => self.preset((id - PRESET) as usize)?,
             ADV_TOGGLE => {
                 self.advanced = !self.advanced;
                 self.focus = ADV_TOGGLE;

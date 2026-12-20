@@ -450,10 +450,6 @@ fn prepare(
             }
         }
 
-        // A CLI preset can change CPU selection after the initial verification.
-        if profile.is_some() {
-            r = discover::verify_for_launch_with_options(root, force_v3)?;
-        }
         let hw = hardware()?;
         let runtime_exes = preflight::runtime_exe_paths(root);
         let _ = preflight::ensure_gpu_preference(&runtime_exes);

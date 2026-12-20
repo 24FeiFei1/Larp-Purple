@@ -1263,7 +1263,7 @@ pub fn zen() -> bool {
     false
 }
 
-// Use the tuned binary only for the opt-in preset or an explicit override.
+// Select the optional binary by CPU support, independently of graphics settings.
 // Zen 3 needs additional features beyond the launcher's x86-64-v3 floor.
 #[cfg(target_arch = "x86_64")]
 fn supports_zen3() -> bool {
@@ -1285,17 +1285,16 @@ fn supports_zen3() -> bool {
     false
 }
 
-fn use_zen3(preset: bool, requested: Option<&str>, force_v3: bool, supported: bool) -> bool {
-    !force_v3 && supported && requested.map_or(preset, |v| v.trim().eq_ignore_ascii_case("znver3"))
+fn use_zen3(requested: Option<&str>, force_v3: bool, supported: bool) -> bool {
+    !force_v3 && supported && requested.is_none_or(|v| v.trim().eq_ignore_ascii_case("znver3"))
 }
 
 #[test]
 fn purple_respects_cpu_support_and_explicit_fallback() {
-    assert!(use_zen3(true, None, false, true));
-    assert!(!use_zen3(false, None, false, true));
-    assert!(!use_zen3(true, Some("x86-64-v3"), false, true));
-    assert!(!use_zen3(true, Some("znver3"), true, true));
-    assert!(!use_zen3(true, Some("znver3"), false, false));
+    assert!(use_zen3(None, false, true));
+    assert!(!use_zen3(Some("x86-64-v3"), false, true));
+    assert!(!use_zen3(Some("znver3"), true, true));
+    assert!(!use_zen3(Some("znver3"), false, false));
 }
 
 pub fn select_cpu_binary(root: &Path, force_v3: bool) -> (PathBuf, &'static str, &'static str) {
@@ -1304,7 +1303,6 @@ pub fn select_cpu_binary(root: &Path, force_v3: bool) -> (PathBuf, &'static str,
     let ovr = cpu_variant_override(root);
     if root.join("bin/larp-znver3.exe").is_file()
         && use_zen3(
-            store::load_lmb(root).is_ok_and(|cfg| cfg.meta.profile == "purple-60"),
             ovr.as_deref(),
             force_v3,
             supports_zen3(),

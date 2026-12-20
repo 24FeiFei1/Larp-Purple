@@ -262,8 +262,7 @@ impl AppState {
         let selected = self.selected();
         let recommended = self.recommended();
         for (i, (_, name, subtitle)) in PRESETS.iter().enumerate() {
-            let step = 1200. / PRESETS.len() as f32;
-            let r = Rect::new(x + i as f32 * step, y, step - 12., 110.);
+            let r = Rect::new(x + i as f32 * 240., y, 226., 110.);
             let on = selected == Some(i);
             let rec = recommended == i;
             p.rect(r, if on { Rgba::hex(0x14353e) } else { PANEL }, 16.);
@@ -286,12 +285,12 @@ impl AppState {
             if on {
                 p.rect(Rect::new(r.right() - 28., y + 15., 11., 11.), LILAC, 6.);
             }
-            label(p, name, r.x + 14., y + 59., 16., WHITE);
+            label(p, name, r.x + 17., y + 59., 20., WHITE);
             let mut token = ty(16.5);
             while token.size > 12. && p.measure(subtitle, token, false) > r.w - 26. {
                 token.size -= 0.5;
             }
-            p.text(subtitle, r.x + 14., y + 88., token, SUB, false);
+            p.text(subtitle, r.x + 17., y + 88., token, SUB, false);
             if enabled {
                 p.hit(PRESET + i as u32, Part::Button, r);
                 self.mark(p, PRESET + i as u32, r);
@@ -476,9 +475,6 @@ impl AppState {
     }
     pub(crate) fn subtitle(&self) -> String {
         let name = match self.selected() {
-            Some(i) if PRESETS[i].0 == "purple-60" => {
-                "Series X — Optimized 60 FPS (RTX 4060 / Zen 3) · target".into()
-            }
             Some(i) => PRESETS[i].1.to_string(),
             None => "Custom settings".to_string(),
         };
