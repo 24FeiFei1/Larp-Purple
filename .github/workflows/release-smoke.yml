@@ -71,4 +71,3 @@ jobs:
           $result = Get-Content -LiteralPath $stdout -Raw
           if ($smoke.ExitCode -ne 0 -or $result -notmatch '^PASS ') { throw 'Launcher self-test failed' }
           "$firstLine and launcher self-test passed. Game files and a physical GPU were unavailable."
-
