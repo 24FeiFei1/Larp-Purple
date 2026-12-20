@@ -1,7 +1,6 @@
 :root {
   color-scheme: light;
   --ink: #f6f2f0;
-  --panel: #fbf8f6;
   --white: #251d2b;
   --muted: #625567;
   --accent: #644093;
@@ -63,7 +62,7 @@ h2 { font-size: clamp(1.9rem, 3.6vw, 3.15rem); font-weight: 735; letter-spacing:
   position: absolute;
   z-index: -1;
   inset: 0;
-  background: linear-gradient(90deg, #25182ae6, #25182a9e 58%, #25182a49), linear-gradient(0deg, #25182a, transparent 76%);
+  background: linear-gradient(90deg, #211625cb, #211625a8 48%, #211625ed 100%), linear-gradient(0deg, #25182a, transparent 72%);
 }
 .product { padding-block: clamp(1.4rem, 4vw, 3.35rem); }
 .product-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: .65rem 1.4rem; margin-bottom: clamp(1rem, 2.4vw, 2rem); }
@@ -83,8 +82,7 @@ h1 span { color: #dfc6ff; }
   display: flex;
   flex-direction: column;
   justify-content: center;
-  background: #231b28;
-  border-block: 1px solid #73577a;
+  border-block: 1px solid #9c80a3;
 }
 .hero-description { font-size: clamp(1.05rem, 2vw, 1.45rem); line-height: 1.47; }
 .release-data { margin-top: 1.2rem; border-top: 1px solid var(--line); padding-block: .75rem; color: var(--muted); font-size: .87rem; overflow-wrap: anywhere; }
@@ -100,7 +98,7 @@ h1 span { color: #dfc6ff; }
 .section h2 { margin-bottom: 1.35rem; }
 #compatibility { scroll-margin-top: 1rem; }
 .performance-grid { display: grid; grid-template-columns: 1.27fr 1fr; gap: clamp(1.5rem, 4vw, 4rem); align-items: center; }
-.plot { background: var(--panel); padding: clamp(.85rem, 2.2vw, 1.65rem); border: 1px solid var(--line); }
+.plot { padding-block: clamp(.85rem, 2.2vw, 1.65rem); border-block: 1px solid var(--line); }
 .plot figcaption { font-weight: 700; margin-bottom: 1.4rem; }
 .chart { display: block; width: 100%; }
 .chart text { fill: #625567; font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -121,7 +119,7 @@ h1 span { color: #dfc6ff; }
 .capture-link { display: block; }
 .capture-link:hover img { border-color: var(--accent); }
 .capture { width: 100%; height: auto; border: 1px solid #514367; background: #131019; }
-.install-grid { display: grid; grid-template-columns: 1.14fr 1fr; gap: clamp(2rem, 6vw, 5rem); }
+.install-grid { display: grid; grid-template-columns: 1.28fr 1fr; gap: clamp(2rem, 6vw, 5rem); }
 .install-grid .text-link + .text-link { margin-inline-start: 1rem; }
 .steps { list-style: none; margin: 0 0 1.5rem; padding: 0; counter-reset: step; }
 .steps li { position: relative; padding: .95rem 0 .95rem 2.7rem; border-top: 1px solid var(--line); counter-increment: step; }
@@ -150,7 +148,7 @@ footer { background: #19131e; border-top: 1px solid var(--line); }
   .product-title { flex-direction: column; gap: .45rem; }
   .product-panel { flex-direction: column-reverse; }
   .featured-launcher { width: 100%; }
-  .hero-content { padding: .95rem 1rem 1.1rem; }
+  .hero-content { padding: .95rem 0 1.1rem; }
   h1 { font-size: clamp(2.7rem, 12.2vw, 4.3rem); }
   .hero-description { font-size: 1.02rem; }
   .package-details { padding-block: .85rem; }
