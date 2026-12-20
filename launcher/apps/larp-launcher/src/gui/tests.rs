@@ -953,6 +953,36 @@ fn close_flush_logs_and_never_traps() -> Result<()> {
 }
 
 #[test]
+fn library_controls_are_reachable_at_both_window_sizes() -> Result<()> {
+    let d = tempfile::tempdir()?;
+    let mut a = app(d.path())?;
+    for (width, height) in [(1280, 800), (1024, 680)] {
+        a.paint(OutputSpec::new(width, height, 1))?;
+        a.soft_publish();
+        for id in [PLAY, GAME, STEAM]
+            .into_iter()
+            .chain(PRESET..PRESET + PRESETS.len() as u32)
+        {
+            let r = a
+                .hits
+                .iter()
+                .find(|hit| hit.node == id)
+                .context("Missing library control")?
+                .rect;
+            let hit = a
+                .hits
+                .test(r.x + r.w * 0.5, r.y + r.h * 0.5, a.displayed, a.mask);
+            assert_eq!(
+                hit.map(|hit| hit.node),
+                Some(id),
+                "control {id} at {width}×{height}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn presets_match_their_cards() -> Result<()> {
     let d = tempfile::tempdir()?;
     let mut a = app(d.path())?;

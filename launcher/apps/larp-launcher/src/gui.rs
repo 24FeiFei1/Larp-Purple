@@ -45,7 +45,7 @@ pub(crate) const PRESETS: [(&str, &str, &str); 5] = [
     ("high-end", "High-End PC", "RR + 2× frame gen"),
 ];
 const TABS: [&str; 5] = [
-    "Home",
+    "Library",
     "Graphics",
     "Display & HDR",
     "Controls & Audio",
