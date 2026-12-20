@@ -12,15 +12,15 @@ const PLAY_FILL: Rgba = Rgba::hex(0xb985f2);
 const SELECTED_BG: Rgba = Rgba::hex(0x3a2e49);
 const PINK: Rgba = Rgba::hex(0xf0a6a0);
 const AMBER: Rgba = Rgba::hex(0xe4c296);
-const BASE: Rgba = Rgba::hex(0x18171c);
-const SIDEBAR: Rgba = Rgba::hex(0x211d29);
-const PANEL: Rgba = Rgba::hex(0x25222b);
+const BASE: Rgba = Rgba::hex(0x1c1b20);
+const SIDEBAR: Rgba = Rgba::hex(0x202126);
+const PANEL: Rgba = Rgba::hex(0x29282d);
 const HOVER: Rgba = Rgba::hex(0x322b3b);
-const LINE: Rgba = Rgba::hex(0x463e4e);
+const LINE: Rgba = Rgba::hex(0x46444d);
 const DARK: Rgba = Rgba::hex(0x18171c);
 const ALERT: Rgba = Rgba::hex(0x37292a);
-pub(crate) const LIST_TOP: f32 = 108.;
-pub(crate) const LIST_BOTTOM: f32 = 716.;
+pub(crate) const LIST_TOP: f32 = 138.;
+pub(crate) const LIST_BOTTOM: f32 = 746.;
 const LIST_X: f32 = 48.;
 const LIST_W: f32 = 764.;
 const ROW_H: f32 = 50.;
@@ -32,7 +32,10 @@ const SIDE_W: f32 = 388.;
 const VIEW_W: f32 = 1456.;
 const VIEW_H: f32 = 800.;
 const SIDEBAR_W: f32 = 176.;
-const HERO: Rect = Rect::new(48., 88., 1184., 310.);
+const HERO: Rect = Rect::new(532., 135., 682., 245.);
+const PAPER: Rgba = Rgba::hex(0xe7dbc9);
+const INK: Rgba = Rgba::hex(0x302b2c);
+const MUTED_INK: Rgba = Rgba::hex(0x625558);
 
 fn ty(size: f32) -> TypeToken {
     let size = size.max(13.);
@@ -143,17 +146,14 @@ impl AppState {
         let left = ((x + SIDEBAR_W + HERO.x) * s).round() as i64;
         let top = ((y + HERO.y) * s).round() as i64;
         let mut panorama = match hero {
-            Some(artwork) => {
-                let mut cover = artwork.resize_to_fill(width, height, filter).into_rgba8();
-                for (px, _, rgba) in cover.enumerate_pixels_mut() {
-                    let shade = 0.28 + (px as f32 / width as f32).min(0.65);
-                    for value in &mut rgba.0[..3] {
-                        *value = (*value as f32 * shade) as u8;
-                    }
-                }
-                cover
+            Some(artwork) => artwork.resize_to_fill(width, height, filter).into_rgba8(),
+            None => {
+                // Preserve the landscape aspect ratio and crop the right-hand
+                // composition into the artwork frame.
+                let scene_width = (height * 1184 / 310).max(width);
+                let scene = super::coast::panorama(scene_width, height);
+                imageops::crop_imm(&scene, scene_width - width, 0, width, height).to_image()
             }
-            None => super::coast::panorama(width, height),
         };
         if let Some(logo) = logo {
             let mark = logo.resize((184. * s) as u32, (80. * s) as u32, filter);
@@ -363,7 +363,7 @@ impl AppState {
         if self.until > 0. || self.task.is_some() {
             let off = self.spring(901, 45., 0., SPRING_TOAST);
             let r = Rect::new(x + 350., y + 732. + off, 580., 54.);
-            boxy(&mut p, r, Rgba::hex(0x25222b));
+            boxy(&mut p, r, Rgba::hex(0x29282d));
             let msg = if let Some(t) = &self.task {
                 let n = t.progress.load(Ordering::Relaxed);
                 if n == 0 {
@@ -509,11 +509,51 @@ impl AppState {
         format!("{name}{custom}")
     }
     fn home(&mut self, p: &mut Painter, x: f32, y: f32) {
-        label(p, "Home", x + 48., y + 59., 27., WHITE);
+        let left = x + 48.;
+        label(p, "Library", left, y + 63., 28., WHITE);
+        rule(p, left, y + 83., 1184.);
+        let ticket = Rect::new(left, y + 115., 1184., 286.);
         let hero = Rect::new(x + HERO.x, y + HERO.y, HERO.w, HERO.h);
-        p.border(hero, LINE, 1., 0., None);
-        let left = hero.x + 32.;
-        label(p, "Your game", left, hero.y + 64., 16., WHITE);
+        // Paint the ticket around the cached artwork, which sits on the backdrop.
+        p.rect(
+            Rect::new(ticket.x, ticket.y, hero.x - ticket.x, ticket.h),
+            PAPER,
+            0.,
+        );
+        p.rect(
+            Rect::new(hero.x, ticket.y, hero.w, hero.y - ticket.y),
+            PAPER,
+            0.,
+        );
+        p.rect(
+            Rect::new(
+                hero.x,
+                hero.bottom(),
+                hero.w,
+                ticket.bottom() - hero.bottom(),
+            ),
+            PAPER,
+            0.,
+        );
+        p.rect(
+            Rect::new(
+                hero.right(),
+                ticket.y,
+                ticket.right() - hero.right(),
+                ticket.h,
+            ),
+            PAPER,
+            0.,
+        );
+        for notch in 0..31 {
+            p.rect(
+                Rect::new(hero.x - 13., y + 139. + notch as f32 * 8., 1., 4.),
+                MUTED_INK,
+                0.,
+            );
+        }
+        let content = left + 28.;
+        label(p, "Game installation", content, y + 162., 15., MUTED_INK);
         let name = self
             .game
             .as_ref()
@@ -521,14 +561,14 @@ impl AppState {
             .and_then(|dir| dir.file_name())
             .map(|name| name.to_string_lossy())
             .unwrap_or_else(|| "No game selected".into());
-        let name = fit(p, &name, 530., 43.);
-        label(p, &name, left, hero.y + 119., 43., WHITE);
-        let sub = fit(p, &self.subtitle(), 530., 17.);
-        label(p, &sub, left, hero.y + 153., 17., WHITE);
+        let name = fit(p, &name, 422., 38.);
+        label(p, &name, content, y + 214., 38., INK);
+        let summary = fit(p, &self.subtitle(), 417., 17.);
+        label(p, &summary, content, y + 248., 17., MUTED_INK);
         self.button(
             p,
             PLAY,
-            Rect::new(left, hero.y + 185., 158., 49.),
+            Rect::new(content, y + 291., 137., 48.),
             "Play",
             false,
         );
@@ -542,21 +582,28 @@ impl AppState {
         } else {
             "Add to Steam"
         };
-        let mut next = left + 170.;
+        let mut next = content + 146.;
         for (id, text) in [(GAME, game), (STEAM, steam)] {
-            let width = p.measure(text, ty(16.), false) + 30.;
-            self.button(
-                p,
-                id,
-                Rect::new(next, hero.y + 188., width, 43.),
-                text,
-                false,
+            let width = p.measure(text, ty(14.), false) + 20.;
+            let r = Rect::new(next, y + 291., width, 48.);
+            if self.highlighted(id) {
+                p.rect(r, INK.alpha(0.12), 2.);
+            }
+            label(p, text, r.x + 10., r.y + 29., 14., INK);
+            p.rect(
+                Rect::new(r.x + 10., r.y + 34., width - 20., 1.),
+                MUTED_INK,
+                0.,
             );
-            next += width + 8.;
+            p.hit(id, Part::Button, r);
+            if self.highlighted(id) {
+                p.border(r, INK, 1.5, 2., None);
+            }
+            next += width;
         }
         let mut slot = 0.;
-        for b in self.banners() {
-            let rows = if b.buttons.iter().any(|(id, _)| *id == UPDATE_DISMISS) {
+        for banner in self.banners() {
+            let rows = if banner.buttons.iter().any(|(id, _)| *id == UPDATE_DISMISS) {
                 2.
             } else {
                 1.
@@ -564,46 +611,73 @@ impl AppState {
             if slot + rows > 3. {
                 break;
             }
-            self.banner_strip(
-                p,
-                Rect::new(
-                    hero.right() - 608.,
-                    hero.y + 12. + slot * 44.,
-                    596.,
-                    38. + (rows - 1.) * 24.,
-                ),
-                &b,
+            let r = Rect::new(
+                hero.right() - 602.,
+                hero.y + 10. + slot * 44.,
+                592.,
+                38. + (rows - 1.) * 24.,
             );
+            self.banner_strip(p, r, &banner);
             slot += rows;
         }
-        label(p, "Graphics preset", x + 48., y + 441., 21., WHITE);
-        self.cards(p, x + 48., y + 456., self.writable());
-        rule(p, x + 48., y + 588., 568.);
-        label(p, "Hardware", x + 48., y + 620., 19., WHITE);
-        for ((key, value), (offset, width)) in
-            self.hardware()
-                .iter()
-                .zip([(0., 216.), (230., 126.), (370., 198.)])
-        {
-            let left = x + 48. + offset;
-            label(p, key, left, y + 660., 13., SUB);
-            let value = fit(p, value, width, 15.);
-            label(p, &value, left, y + 686., 15., WHITE);
+        self.home_presets(p, left, y);
+        let side = x + 756.;
+        label(p, "This PC", side, y + 448., 20., WHITE);
+        rule(p, side, y + 464., 476.);
+        for (i, (key, value)) in self.hardware().iter().enumerate() {
+            let top = y + 470. + i as f32 * 32.;
+            label(p, key, side, top + 19., 13., SUB);
+            let value = fit(p, value, 303., 16.);
+            p.text_right(&value, side + 476., top + 19., ty(16.), WHITE, false);
+            rule(p, side, top + 27., 476.);
         }
+        self.health_panel(p, Rect::new(side, y + 568., 476., 212.));
         if let Some(clean) = self.cleanup.label(true) {
             let armed = self.cleanup.armed();
             let id = if armed { CONFIRM_CLEAN } else { CLEAN };
-            let width = (p.measure(&clean, ty(16.), false) + 36.).min(568.);
-            self.button(
-                p,
-                id,
-                Rect::new(x + 48., y + 712., width, 43.),
-                &clean,
-                armed,
-            );
+            let width = (p.measure(&clean, ty(16.), false) + 36.).min(672.);
+            self.button(p, id, Rect::new(left, y + 732., width, 42.), &clean, armed);
         }
-        self.health_panel(p, Rect::new(x + 640., y + 588., 592., 200.));
     }
+
+    fn home_presets(&mut self, p: &mut Painter, x: f32, y: f32) {
+        label(p, "Graphics presets", x, y + 448., 20., WHITE);
+        rule(p, x, y + 464., 672.);
+        let selected = self.selected();
+        let recommended = self.recommended();
+        let enabled = self.writable();
+        for (i, (_, name, notes)) in PRESETS.iter().enumerate() {
+            let id = PRESET + i as u32;
+            let r = Rect::new(x, y + 470. + i as f32 * 48., 672., 46.);
+            let active = selected == Some(i);
+            if active || (enabled && self.highlighted(id)) {
+                p.rect(r, if active { SELECTED_BG } else { HOVER }, 0.);
+            }
+            let indicator = Rect::new(r.x + 13., r.y + 16., 14., 14.);
+            p.border(indicator, if active { SELECTED } else { SUB }, 1., 7., None);
+            if active {
+                p.rect(indicator.inset(4., 4.), SELECTED, 3.);
+            }
+            label(p, name, r.x + 40., r.y + 29., 17., WHITE);
+            label(p, notes, r.x + 246., r.y + 29., 15., SUB);
+            if recommended == i {
+                p.text_right(
+                    "Recommended",
+                    r.right() - 12.,
+                    r.y + 29.,
+                    ty(13.),
+                    AMBER,
+                    false,
+                );
+            }
+            rule(p, x, r.bottom(), r.w);
+            if enabled {
+                p.hit(id, Part::Button, r);
+                self.mark(p, id, r);
+            }
+        }
+    }
+
     fn health_panel(&mut self, p: &mut Painter, r: Rect) {
         rule(p, r.x, r.y, r.w);
         label(p, "PC check", r.x, r.y + 32., 19., WHITE);
@@ -649,7 +723,7 @@ impl AppState {
                 ("windows.developer_mode", _) => Some((DEVELOPER, "Open settings")),
                 _ => None,
             };
-            let room = if fix.is_some() { 390. } else { 530. };
+            let room = r.w - if fix.is_some() { 170. } else { 27. };
             let t = fit(p, &c.title, room, 15.);
             label(p, &t, r.x + 23., top + 13., 14., WHITE);
             let d = fit(p, &c.detail, room, 13.);
@@ -869,6 +943,11 @@ impl AppState {
             self.back(p, x, y, title);
         } else {
             label(p, title, x + LIST_X, y + 65., 29., WHITE);
+            rule(p, x + LIST_X, y + 84., 1184.);
+            let table = Rect::new(x + LIST_X, y + 101., LIST_W, 33.);
+            p.rect(table, PANEL, 0.);
+            label(p, "Setting", table.x + 18., table.y + 22., 14., SUB);
+            p.text_center("Value", table.right() - 173., table.y + 22., ty(14.), SUB);
         }
         let list_top = if self.page == Page::Overlay {
             LIST_TOP + 48.
@@ -931,7 +1010,9 @@ impl AppState {
     }
     fn section_head(&mut self, p: &mut Painter, x: f32, top: f32, section: Section) {
         if section != Section::Advanced {
-            label(p, section.title(), x + LIST_X + 4., top + 30., 16., SUB);
+            let r = Rect::new(x + LIST_X, top + 4., LIST_W, HEAD_H - 8.);
+            label(p, section.title(), r.x + 18., r.y + 25., 16., AMBER);
+            rule(p, r.x, r.bottom(), r.w);
             return;
         }
         let r = Rect::new(x + LIST_X, top + 4., LIST_W, HEAD_H - 8.);
@@ -1107,9 +1188,25 @@ impl AppState {
         } else {
             LIST_TOP
         };
-        let r = Rect::new(x + SIDE_X, y + top, SIDE_W, 150.);
-        p.rect(r, PANEL, 7.);
-        p.border(r, LINE, 1., 7., None);
+        let mut top = y + top;
+        if self.page == Page::Graphics {
+            let context = Rect::new(x + SIDE_X, top, SIDE_W, 76.);
+            rule(p, context.x, context.y, context.w);
+            label(
+                p,
+                "Current preset",
+                context.x + 18.,
+                context.y + 25.,
+                14.,
+                SUB,
+            );
+            let preset = fit(p, &self.subtitle(), context.w - 36., 19.);
+            label(p, &preset, context.x + 18., context.y + 52., 19., WHITE);
+            top = context.bottom() + 7.;
+        }
+        let r = Rect::new(x + SIDE_X, top, SIDE_W, 150.);
+        p.rect(r, PANEL, 0.);
+        p.rect(Rect::new(r.x, r.y, 2., r.h), SELECTED, 0.);
         let row = (ROW..TITLE)
             .contains(&focus)
             .then(|| (focus - ROW) as usize)
@@ -1257,7 +1354,11 @@ impl AppState {
                         "Save manager",
                         "Import, back up and restore saves".into(),
                     ),
-                    (HISTORY, "Settings history", "Restore earlier settings".into()),
+                    (
+                        HISTORY,
+                        "Settings history",
+                        "Restore earlier settings".into(),
+                    ),
                     (
                         LMB_FILE,
                         "Open settings file",
