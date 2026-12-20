@@ -2,7 +2,7 @@
 
 # Larp-Purple
 
-[Medya galerisi](https://24feifei1.github.io/Larp-Purple/tr/#media) Rockstar Games’in [resmî PS5 fragmanını](https://www.youtube.com/watch?v=VQRLujxTm3c) ve [ekran görüntülerini](https://www.rockstargames.com/VI/media/screenshots) bir araya getirir. Larp-Purple ölçümleri [test sonuçları](BENCHMARKS.md) sayfasındadır.
+[Larp-Purple 3D tanıtımı](https://24feifei1.github.io/Larp-Purple/tr/#media) · [Performans ölçümleri](BENCHMARKS.md)
 
 [Larp-Purple arayüz turu (GIF)](https://github.com/24FeiFei1/Larp-Purple/releases/download/v0.7.1/launcher-tour.gif) · [Temiz Windows kurulum testi](https://github.com/24FeiFei1/Larp-Purple/actions/workflows/release-smoke.yml)
 

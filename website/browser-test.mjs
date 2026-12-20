@@ -90,15 +90,27 @@ try {
       assert.match(await picture.getAttribute("src"), /launcher-tour\.gif$/);
       assert(await picture.evaluate(img => img.decode().then(() => true)), "Launcher GIF must load");
     }
-    assert.match(await page.getByRole("link", { name: "Resmî ekran görüntüleri" }).getAttribute("href"), /rockstargames\.com/);
-    assert.equal(await page.locator(".trailer iframe").count(), 0);
-    await page.route("https://www.youtube-nocookie.com/**", route => route.fulfill({ body: "" }));
-    await page.getByRole("button", { name: "Fragmanı oynat" }).click();
-    assert.match(await page.locator(".trailer iframe").getAttribute("src"), /youtube-nocookie\.com\/embed\//);
-
+    assert.equal(await page.locator(".trailer canvas").count(), 0);
+    if (name === "desktop") await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.locator("[data-trailer-play]").click();
+    await page.locator(".trailer canvas, [data-fallback]:visible").first().waitFor({ timeout: 10000 });
+    if (await page.locator(".trailer canvas").count()) {
+      const seek = page.locator(".trailer input");
+      if (name === "mobile") assert.equal(await seek.inputValue(), "1000");
+      else await page.waitForFunction(() => document.querySelector(".trailer input").valueAsNumber > 0);
+      await seek.press("End");
+      assert.equal(await seek.inputValue(), "1000");
+      await page.locator(".trailer").screenshot({ path: "captures/intro-" + name + ".png", scale: "css" });
+      await page.locator("[data-trailer-play]").click();
+      await page.waitForFunction(() => document.querySelector(".trailer input").valueAsNumber < 1000);
+    } else {
+      assert(await page.locator("[data-fallback]").isVisible());
+      console.log(name + ": 3D unavailable, verified fallback");
+    }
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await shortcuts.last().click();
     await panel("releases");
-    assert.equal(await page.locator(".trailer iframe").count(), 0);
+    assert.equal(await page.locator(".trailer canvas").count(), 0);
     await page.getByRole("link", { name: "EN", exact: true }).click();
     assert.equal(new URL(page.url()).pathname, "/Larp-Purple/");
     assert.equal(await page.locator("html").getAttribute("lang"), "en");

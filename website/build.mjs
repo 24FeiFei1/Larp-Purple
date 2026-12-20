@@ -187,15 +187,18 @@ function page(lang, root) {
       </div>` : ""}
       <div class="media-layout">
         <div class="trailer" data-trailer>
-          <button type="button" class="button" data-trailer-play data-title="${tr ? "Rockstar Games resmî fragmanı" : "Official Rockstar Games trailer"}" hidden>
-            <md-ripple></md-ripple>${icon("M8 5l12 7-12 7z")} ${tr ? "Fragmanı oynat" : "Play trailer"}
-          </button>
+          <strong aria-hidden="true">Larp-Purple</strong>
+          <div class="transport">
+            <button type="button" class="button" data-trailer-play data-play="${tr ? "Oynat" : "Play"}" data-pause="${tr ? "Duraklat" : "Pause"}" hidden>
+              <md-ripple></md-ripple>${icon("M8 5l12 7-12 7z")} <span>${tr ? "Tanıtımı başlat" : "Start intro"}</span>
+            </button>
+            <input type="range" min="0" max="1000" value="0" aria-label="${tr ? "Zaman çizelgesi" : "Timeline"}" hidden>
+          </div>
         </div>
         <div class="media-copy">
-          <h3>${tr ? "Rockstar Games · Resmî fragman" : "Rockstar Games · Official trailer"}</h3>
-          <p class="muted">${tr ? "Rockstar Games’in PlayStation 5’te kaydettiği oynanış ve ara sahneler." : "Gameplay and cutscenes captured by Rockstar Games on PlayStation 5."}</p>
-          <a class="text-link" href="https://www.youtube.com/watch?v=VQRLujxTm3c">${tr ? "YouTube’da izle" : "Watch on YouTube"} ${arrow}</a>
-          <a class="text-link" href="https://www.rockstargames.com/VI/media/screenshots">${tr ? "Resmî ekran görüntüleri" : "Official screenshots"} ${arrow}</a>
+          <h3>${tr ? "Larp-Purple · 3B tanıtım" : "Larp-Purple · 3D intro"}</h3>
+          <p class="muted">${tr ? "Gün batımında Larp-Purple logosunun şekillenişini izleyin. Dokuz saniyelik animasyonu zaman çizelgesiyle kontrol edin." : "Watch the Larp-Purple mark come together at sunset. Drag the timeline to explore the nine-second animation."}</p>
+          <p role="status" data-fallback hidden>${tr ? "3B görünüm açılamadı. Arayüz turunu GIF olarak izleyebilirsiniz." : "3D view unavailable. Try the launcher GIF instead."}</p>
           <a class="text-link" href="#performance">${tr ? "Larp-Purple ölçümleri" : "Larp-Purple benchmarks"} <span aria-hidden="true">→</span></a>
         </div>
       </div>
@@ -228,9 +231,10 @@ await writeFile(resolve(out, stylesheet), css);
 await mkdir(resolve(out, "tr"), {recursive: true});
 await build({
   entryPoints: [fileURLToPath(new URL("./console.mjs", import.meta.url))],
-  outfile: resolve(out, "console.js"), bundle: true, minify: true, format: "esm",
+  outdir: out, splitting: true, bundle: true, minify: true, format: "esm",
   legalComments: "linked"
 });
+await cp(new URL("./node_modules/three/LICENSE", import.meta.url), resolve(out, "three-license.txt"));
 const font = new URL("./node_modules/@fontsource-variable/manrope/", import.meta.url);
 for (const subset of ["latin", "latin-ext"]) {
   await cp(new URL(`files/manrope-${subset}-wght-normal.woff2`, font), resolve(out, `${subset}.woff2`));
