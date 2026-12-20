@@ -115,7 +115,7 @@ function page(lang) {
     <section class="wrap section" id="installation">
       <div class="install-grid">
         <div><h2>${t.install}</h2><ol class="steps">${steps.map(([title, detail]) => `<li><strong>${title}</strong><p>${detail}</p></li>`).join("")}</ol>
-          ${standalone ? `<a class="text-link" href="${redist}">${t.redist} ${arrow}</a>` : `<a class="text-link" href="${docs}/docs/releases.md">${t.fullGuide} ${arrow}</a>`}
+          ${standalone ? `<a class="text-link" href="${redist}">${t.redist} ${arrow}</a>` : `<a class="text-link" href="${docs}/docs/releases.md#older-releases">${t.fullGuide} ${arrow}</a>`}
           ${checksum ? `<a class="text-link checksum" href="${escape(checksum)}">SHA256SUMS.txt ${arrow}</a>` : ""}
         </div>
         <div><h2>${t.requirements}</h2><dl class="specs">${t.specs.map(([name, description]) => `<div><dt>${name}</dt><dd>${description}</dd></div>`).join("")}</dl>

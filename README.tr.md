@@ -4,7 +4,7 @@
 
 Larp-Purple, uyumlu Xbox Series X|S oyunlarını Windows’ta çalıştırır. Destek ve performans oyuna ve bilgisayarınıza göre değişir. Yasal olarak edindiğiniz kendi oyun dosyalarınızı kullanın.
 
-Larp-Purple, [larp-more-better](https://git.gtahub.st/larp-more-better/larp-more-better) ve CuddlyBlanket’in larp-frontier çalışmasına dayanan, bağımsız ve açık kaynaklı bir projedir.
+Larp-Purple bağımsız ve açık kaynaklı bir projedir. [Kaynak projeler ve katkılar](CREDITS.md).
 
 [English](README.md) · [Proje web sitesi](https://24feifei1.github.io/Larp-Purple/) · [Windows indirmeleri](https://github.com/24FeiFei1/Larp-Purple/releases) · [Derleme ve test](BUILDING.md) · [Ölçümler](BENCHMARKS.md) · [Uyumluluk](COMPATIBILITY.md) · [Değişiklikler](CHANGELOG.md)
 
@@ -15,7 +15,7 @@ Larp-Purple, [larp-more-better](https://git.gtahub.st/larp-more-better/larp-more
 En yeni Windows ZIP dosyasını [GitHub Releases](https://github.com/24FeiFei1/Larp-Purple/releases) sayfasından indirin. Oyun kayıtlarınızı yedekleyin ve ZIP dosyasının SHA-256 değerini sürümün `SHA256SUMS.txt` dosyasından doğrulayın.
 
 - **`-standalone.zip`**. ZIP dosyasını boş bir klasöre açın.
-- **`-windows-x64.zip`**. Temiz bir larp-more-better 0.7.0-hotfix2 kurulumunu ayrı bir klasöre kopyalayın ve ZIP dosyasını bu kopyaya açın.
+- **`-windows-x64.zip`**. Pakete uygun 0.7.0-hotfix2 temel kurulumunu ayrı bir klasöre kopyalayın ve ZIP dosyasını bu kopyaya açın. [Arşivdeki kurulum adımları](docs/releases.md#older-releases).
 
 `larp-launcher.exe` dosyasını açın, oyunun .exe dosyasını veya `MicrosoftGame.config` dosyasını içeren klasörü seçin ve **Play** düğmesine basın. [Sistem gereksinimleri ve bilinen sorunlar](COMPATIBILITY.md) · [Kurulum ve geri alma kılavuzu](docs/releases.md).
 
