@@ -1,9 +1,12 @@
+import { createHash } from "node:crypto";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import copy from "./copy.mjs";
 
 const [releaseFile, destination] = process.argv.slice(2);
 const out = resolve(destination);
+const css = await readFile(new URL("./style.css", import.meta.url));
+const stylesheet = `style.${createHash("sha256").update(css).digest("hex").slice(0, 12)}.css`;
 const repo = "https://github.com/24FeiFei1/Larp-Purple";
 const docs = repo + "/blob/main";
 const releases = JSON.parse((await readFile(releaseFile, "utf8")).replace(/^\uFEFF/, ""))
@@ -40,12 +43,12 @@ const arrow = '<span aria-hidden="true">↗</span>';
 function chart(t, lang) {
   return `<svg class="chart" viewBox="0 0 550 229" role="img" aria-labelledby="chart-title">
     <title id="chart-title">${t.chartLabel}</title>
-    <defs><linearGradient id="chart-fill" x2="0" y2="1"><stop stop-color="#ad85ff" stop-opacity=".37"/><stop offset="1" stop-color="#ad85ff" stop-opacity=".02"/></linearGradient></defs>
+    <defs><linearGradient id="chart-fill" x2="0" y2="1"><stop stop-color="#9561bc" stop-opacity=".37"/><stop offset="1" stop-color="#9561bc" stop-opacity=".02"/></linearGradient></defs>
     <text x="5" y="13">FPS</text>
-    ${[0, 10, 20, 30, 40].map(value => `<path d="M42 ${axisY(value)}H518" stroke="#373145"/><text x="30" y="${axisY(value) + 4}" text-anchor="end">${value}</text>`).join("")}
+    ${[0, 10, 20, 30, 40].map(value => `<path d="M42 ${axisY(value)}H518" stroke="#ded3df"/><text x="30" y="${axisY(value) + 4}" text-anchor="end">${value}</text>`).join("")}
     <polygon points="42,194 ${line} 518,194" fill="url(#chart-fill)"/>
-    <polyline points="${line}" stroke="#bc9bff" stroke-width="3" stroke-linejoin="round" fill="none"/>
-    ${points.map(([x, y], i) => `<circle cx="${x}" cy="${y.toFixed(2)}" r="3" fill="#e5d5ff"><title>${i + 1} · ${fps[i].toLocaleString(lang, { maximumFractionDigits: 2 })} FPS</title></circle>`).join("")}
+    <polyline points="${line}" stroke="#74429f" stroke-width="3" stroke-linejoin="round" fill="none"/>
+    ${points.map(([x, y], i) => `<circle cx="${x}" cy="${y.toFixed(2)}" r="3" fill="#74429f"><title>${i + 1} · ${fps[i].toLocaleString(lang, { maximumFractionDigits: 2 })} FPS</title></circle>`).join("")}
     <text x="42" y="218">1</text><text x="280" y="218" text-anchor="middle">${t.window}</text><text x="518" y="218" text-anchor="end">${fps.length}</text>
   </svg>`;
 }
@@ -74,7 +77,7 @@ function page(lang) {
   <link rel="icon" href="${root}assets/mark.svg" type="image/svg+xml">
   <link rel="alternate" hreflang="tr" href="${root}">
   <link rel="alternate" hreflang="en" href="${root}en/">
-  <link rel="stylesheet" href="${root}style.css">
+  <link rel="stylesheet" href="${root}${stylesheet}">
 </head>
 <body>
   <a class="skip" href="#main">${t.skip}</a>
@@ -86,18 +89,25 @@ function page(lang) {
     </div>
   </header>
   <main id="main">
-    <section class="wrap hero" aria-labelledby="title">
-      <div class="hero-content">
-        <p class="label">${t.platform} <span aria-hidden="true">/</span> ${t.openSource}</p>
-        <h1 id="title">Larp<span>-Purple</span></h1>
-        <p class="hero-description">${t.description}</p>
-        <div class="hero-actions">
-          <a class="button" data-download href="${escape(packageLink)}">${download ? down + t.download : t.releases}</a>
-          <a class="text-link" href="#installation">${t.setupLink} <span aria-hidden="true">↓</span></a>
+    <section class="hero" aria-labelledby="title">
+      <img class="hero-image" src="${root}assets/nightfall.svg" fetchpriority="high" alt="" width="1600" height="950">
+      <div class="wrap product">
+        <div class="product-title">
+          <h1 id="title">Larp<span>-Purple</span></h1>
+          <p class="label">${t.platform} <span aria-hidden="true">/</span> ${t.openSource}</p>
         </div>
-        ${latest ? `<p class="package-summary"><a href="${escape(latest.html_url)}">${escape(latest.tag_name)}</a> · ${releaseStatus} · ${packageKind}${packageSize ? ` · ${packageSize}` : ""}</p>` : ""}
+        <div class="product-panel">
+          ${launcherImages.length ? `<a class="featured-launcher" href="#launcher"><img src="${escape(launcherImages[0].browser_download_url)}" alt="${t.imageCaption}" width="1280" height="800"><span>${t.viewLauncher} <span aria-hidden="true">↓</span></span></a>` : ""}
+          <div class="hero-content">
+            <p class="hero-description">${t.description}</p>
+            ${latest ? `<div class="release-data"><p><a href="${escape(latest.html_url)}">${escape(latest.tag_name)}</a> <span>· ${releaseStatus}</span></p><p>${packageKind}${packageSize ? ` · ${packageSize}` : ""}</p></div>` : ""}
+            <div class="hero-actions">
+              <a class="button" data-download href="${escape(packageLink)}">${download ? down + t.download : t.releases}</a>
+              <a class="text-link" href="#installation">${t.setupLink} <span aria-hidden="true">↓</span></a>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="hero-art"><img class="hero-image" src="${root}assets/nightfall.svg" fetchpriority="high" alt="" width="1600" height="950"></div>
     </section>
     <div class="wrap package-details">
       <p>${latest ? (standalone ? t.standaloneNote : t.overlayNote) : t.gameFiles}</p>
@@ -161,6 +171,6 @@ function page(lang) {
 
 await mkdir(resolve(out, "en"), {recursive: true});
 await cp(new URL("./assets", import.meta.url), resolve(out, "assets"), {recursive: true});
-await cp(new URL("./style.css", import.meta.url), resolve(out, "style.css"));
+await writeFile(resolve(out, stylesheet), css);
 await writeFile(resolve(out, "index.html"), page("tr"));
 await writeFile(resolve(out, "en/index.html"), page("en"));

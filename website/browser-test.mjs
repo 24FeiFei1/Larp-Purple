@@ -22,6 +22,13 @@ try {
     const response = await page.goto(base);
     assert(response.ok());
     assert.equal(await page.locator("html").getAttribute("lang"), "tr");
+    const css = await page.locator('link[rel="stylesheet"]').getAttribute("href");
+    assert.match(css, /^\.\/style\.[a-f\d]{12}\.css$/);
+    assert((await page.request.get(new URL(css, page.url()).href)).ok());
+    const featured = page.locator(".featured-launcher img");
+    if (await featured.count()) {
+      assert(await featured.evaluate(image => image.decode().then(() => image.naturalWidth > 0)));
+    }
     assert.equal(await page.getByRole("heading", { level: 1 }).innerText(), "Larp-Purple");
     const download = page.locator("[data-download]");
     assert.match(await download.getAttribute("href"),
