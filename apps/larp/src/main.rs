@@ -270,7 +270,7 @@ mod mimalloc_option_tests {
 #[command(
     name = "larp",
     version,
-    about = "Run an Xbox Series title natively on Windows"
+    about = "Larp-Purple - Run an Xbox Series title natively on Windows"
 )]
 struct Cli {
     /// Display language (e.g. en, de, fr, es, pl, pt-BR, ru, tr, zh-CN, zh-TW, auto).

@@ -113,3 +113,9 @@ codegen-units = 1
 inherits = "release"
 lto = "fat"
 codegen-units = 1
+
+# Keep the portable release unchanged. tools/build-purple.ps1 selects the CPU.
+[profile.release-znver3]
+inherits = "release"
+lto = "thin"
+codegen-units = 8
