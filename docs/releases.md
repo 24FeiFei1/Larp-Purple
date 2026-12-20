@@ -1,20 +1,22 @@
-# Downloads, packaging and rollback
+# Windows downloads, setup and rollback
 
-[v0.7.0-purple.1](https://github.com/24FeiFei1/Larp-Purple/releases/tag/v0.7.0-purple.1) is an unsigned Windows x64 preview built from [1192e56](https://github.com/24FeiFei1/Larp-Purple/tree/1192e56897c710a19328c14732001f773862d425). It is an overlay for a clean larp-more-better 0.7.0-hotfix2 distribution.
+Get the newest Windows ZIP from [Larp-Purple Releases](https://github.com/24FeiFei1/Larp-Purple/releases). Check the release notes for requirements and known issues. The ZIP filename tells you which setup steps to follow.
 
-| File | Purpose |
-| --- | --- |
-| [Windows x64 overlay](https://github.com/24FeiFei1/Larp-Purple/releases/download/v0.7.0-purple.1/Larp-Purple-v0.7.0-purple.1-windows-x64.zip) | Standard x86-64-v3 runtime, desktop launcher, instructions and notices |
-| [SHA256SUMS.txt](https://github.com/24FeiFei1/Larp-Purple/releases/download/v0.7.0-purple.1/SHA256SUMS.txt) | Hash of the published ZIP |
-| [Corresponding GPL source](https://github.com/24FeiFei1/Larp-Purple/tree/1192e56897c710a19328c14732001f773862d425) | Runtime, launcher, pinned toolchain and build script |
+## Install
 
-The archive's `BUILD.json` identifies its source commit and build settings. Its internal `SHA256SUMS.txt` lists the packaged file hashes. For source builds, see [BUILDING.md](../BUILDING.md).
+Back up your saves. To verify the ZIP, run `Get-FileHash -Algorithm SHA256 "C:\path\to\your-download.zip"` in PowerShell and compare the result with the release’s `SHA256SUMS.txt`.
 
-## Installation
+- **Standalone ZIP (`-windows-x64-standalone.zip`)**. Extract it into an empty folder. If Windows reports a missing Visual C++ runtime file, install the [Microsoft Visual C++ Redistributable (x64)](https://aka.ms/vc14/vc_redist.x64.exe).
+- **Overlay ZIP (`-windows-x64.zip`)**. Copy a clean larp-more-better 0.7.0-hotfix2 installation into a separate folder and extract the ZIP into that copy. Keep the base libraries and `bin/version.json`. If the base includes other CPU builds, use `larp-launcher.exe --play --force-v3` to launch the standard build.
 
-1. Back up your saves. Copy the base 0.7.0-hotfix2 distribution into a separate directory. Preserve the base libraries and `bin/version.json`.
-2. In PowerShell, run `Get-FileHash .\Larp-Purple-v0.7.0-purple.1-windows-x64.zip -Algorithm SHA256`. Compare the result to the published checksum.
-3. Extract the overlay into the copied installation and launch `larp-launcher.exe`. For comparison runs, keep settings consistent and set Frame Generation to **Off** explicitly.
-4. To roll back, close the preview and run the original installation. Keep preview saves separate until you have verified them and decided which to keep.
+Open `larp-launcher.exe`, choose the folder containing your game’s executable or `MicrosoftGame.config`, and click **Play**. For the first standalone launch, use the game’s own upscaler and leave Frame Generation off.
 
-Older upstream packages have different libraries, options, and shader caches. Use their own versioned instructions for migration. [Upstream releases](https://git.gtahub.st/larp-more-better/larp-more-better/releases) · [Upstream lineage](../CREDITS.md).
+The package’s `BUILD.json` records its source and build settings. Its internal `SHA256SUMS.txt` lists hashes for the packaged files. [System requirements and known issues](../COMPATIBILITY.md) · [Build from source](../BUILDING.md).
+
+## Roll back
+
+Close the preview and start your previous installation. Keep preview saves separate until you’ve checked that they load and decided which progress to keep.
+
+## Older releases
+
+[v0.7.0-purple.1](https://github.com/24FeiFei1/Larp-Purple/releases/tag/v0.7.0-purple.1) and [v0.7.0-purple.2](https://github.com/24FeiFei1/Larp-Purple/releases/tag/v0.7.0-purple.2) are Windows overlays for larp-more-better 0.7.0-hotfix2. Their release pages contain the original ZIPs, checksums and build information. [larp-more-better releases](https://git.gtahub.st/larp-more-better/larp-more-better/releases) · [Upstream project credits](../CREDITS.md).

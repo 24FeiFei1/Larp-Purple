@@ -12,12 +12,12 @@ Larp-Purple, [larp-more-better](https://git.gtahub.st/larp-more-better/larp-more
 
 ## Windows kurulumu
 
-1. [Sistem gereksinimlerine ve bilinen sorunlara](COMPATIBILITY.md) bakın. Mevcut önizleme temiz bir larp-more-better 0.7.0-hotfix2 kurulumu gerektirir.
-2. Oyun kayıtlarınızı yedekleyin ve kurulumu ayrı bir klasöre kopyalayın.
-3. Windows ZIP dosyasını indirin, SHA-256 değerini sürümün `SHA256SUMS.txt` dosyasından doğrulayın ve arşivi hazırladığınız klasöre açın.
-4. `larp-launcher.exe` dosyasını açın. Oyunun .exe dosyasını veya `MicrosoftGame.config` dosyasını içeren klasörü seçin, bir grafik profili seçin ve **Play** düğmesine basın.
+En yeni Windows ZIP dosyasını [GitHub Releases](https://github.com/24FeiFei1/Larp-Purple/releases) sayfasından indirin. Oyun kayıtlarınızı yedekleyin ve ZIP dosyasının SHA-256 değerini sürümün `SHA256SUMS.txt` dosyasından doğrulayın.
 
-Geri dönmek için özgün kurulum klasörünü saklayın. Klasör farklı işlemci derlemeleri içeriyorsa standart derlemeyi `larp-launcher.exe --play --force-v3` ile başlatın. [Kurulum ve geri alma kılavuzu](docs/releases.md).
+- **`-standalone.zip`**. ZIP dosyasını boş bir klasöre açın.
+- **`-windows-x64.zip`**. Temiz bir larp-more-better 0.7.0-hotfix2 kurulumunu ayrı bir klasöre kopyalayın ve ZIP dosyasını bu kopyaya açın.
+
+`larp-launcher.exe` dosyasını açın, oyunun .exe dosyasını veya `MicrosoftGame.config` dosyasını içeren klasörü seçin ve **Play** düğmesine basın. [Sistem gereksinimleri ve bilinen sorunlar](COMPATIBILITY.md) · [Kurulum ve geri alma kılavuzu](docs/releases.md).
 
 ## Mimari
 
