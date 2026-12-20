@@ -1571,3 +1571,35 @@ fn verified_runtime_edits_and_preflight() -> Result<()> {
     assert!(a.preflight().is_err() && a.page == Page::Setup(1));
     Ok(())
 }
+
+#[test]
+fn verified_heap_replaces_stale_pc_check_even_with_an_inflight_report() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut a = app(dir.path())?;
+    a.smoke = false;
+    a.hw.vendor = Some(0x10de);
+    a.health = Some(preflight::run_health_checks(&a.root, &a.cfg, &a.hw, Some(512))?);
+    a.start_health();
+    a.update_heap(nv_heap::Record {
+        adapter_id: "GPU".into(),
+        driver: "621.47".into(),
+        leaf: "larp.exe".into(),
+        target: 1024,
+        last_read: Some(1024),
+        state: nv_heap::State::Verified,
+        attempted_at: None,
+    });
+    assert!(a.health.is_none());
+    let deadline = Instant::now() + std::time::Duration::from_secs(5);
+    while a.health_job.is_some() {
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        a.background_jobs();
+    }
+    let checks = &a.health.as_ref().unwrap().checks;
+    let heap = checks.iter().find(|c| c.id == "nvidia.shader_heap").unwrap();
+    assert_eq!(heap.severity, preflight::HealthSeverity::Ok);
+    assert!(heap.title.contains("1024"));
+    assert!(heap.action.is_none());
+    Ok(())
+}

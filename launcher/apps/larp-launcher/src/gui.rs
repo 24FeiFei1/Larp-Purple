@@ -263,7 +263,7 @@ pub struct AppState {
     local_app_data: Option<PathBuf>,
     update_notice: Option<String>,
     health: Option<preflight::HealthReport>,
-    health_job: Option<std::thread::JoinHandle<Result<preflight::HealthReport>>>,
+    health_job: Option<std::thread::JoinHandle<(Option<u32>, Result<preflight::HealthReport>)>>,
     update: Option<updater::ReleaseInfo>,
     update_job: Option<std::thread::JoinHandle<Result<updater::UpdateStatus>>>,
     http: Http,
@@ -659,6 +659,12 @@ impl AppState {
             .filter(|dir| dir.is_dir())
     }
 
+    fn update_heap(&mut self, record: nv_heap::Record) {
+        self.heap = Some(record);
+        self.health = None;
+        self.start_health();
+    }
+
     fn start_health(&mut self) {
         if self.smoke || self.health_job.is_some() {
             return;
@@ -668,7 +674,7 @@ impl AppState {
         let hw = self.hw.clone();
         let heap = self.heap.as_ref().and_then(|r| r.last_read);
         if let Ok(job) = std::thread::Builder::new()
-            .spawn(move || preflight::run_health_checks(&root, &cfg, &hw, heap))
+            .spawn(move || (heap, preflight::run_health_checks(&root, &cfg, &hw, heap)))
         {
             self.health_job = Some(job);
         }
@@ -1119,18 +1125,22 @@ impl AppState {
                 .unwrap_or_else(|_| Err(anyhow::anyhow!("NVIDIA profile check stopped")))
                 .and_then(HeapReading::record)
             {
-                Ok(r) => self.heap = Some(r),
+                Ok(r) => self.update_heap(r),
                 Err(e) => {
                     self.log(&format!("NVIDIA profile check failed: {e:#}"));
-                    self.heap_status = format!("Profile check failed · {e:#}")
+                    self.heap_status = format!("Profile check failed · {e:#}");
+                    self.start_health();
                 }
             }
-            self.start_health();
         }
         if self.health_job.as_ref().is_some_and(|j| j.is_finished()) {
             match self.health_job.take().unwrap().join() {
-                Ok(Ok(report)) => self.health = Some(report),
-                Ok(Err(e)) => self.log(&format!("Health checks failed: {e:#}")),
+                // A profile change may have finished while this report was being written.
+                Ok((heap, _)) if heap != self.heap.as_ref().and_then(|r| r.last_read) => {
+                    self.start_health();
+                }
+                Ok((_, Ok(report))) => self.health = Some(report),
+                Ok((_, Err(e))) => self.log(&format!("Health checks failed: {e:#}")),
                 Err(_) => self.log("Health checks stopped"),
             }
         }
@@ -1188,7 +1198,7 @@ impl AppState {
             }
             Job::Heap(r, result) => {
                 let state = r.state;
-                self.heap = Some(r);
+                self.update_heap(r);
                 result?;
                 self.toast(format!("NVIDIA shader heap · {state:?}"), None);
             }
