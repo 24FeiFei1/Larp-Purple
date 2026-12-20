@@ -404,7 +404,11 @@ impl AppState {
         let verified = discover::verify(&root);
         let (release, banner) = match verified {
             Ok(r) => (Some(r), None),
-            Err(e) => (None, Some(format!("Read only · {e:#}"))),
+            Err(e) => (None, Some(if !root.join("bin/version.json").is_file() {
+                "Incomplete installation. Extract the full Larp-Purple package before opening the launcher.".into()
+            } else {
+                format!("Cannot verify this installation · {e:#}")
+            })),
         };
         let version = release
             .as_ref()

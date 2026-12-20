@@ -270,11 +270,13 @@ pub fn open(root: &Path) -> Result<(discover::Release, Option<Probe>)> {
             .and_then(|s| s.to_str())
             .context("Missing executable")?
             .to_owned();
-        Some(Probe {
-            args: take_tool(root, &leaf, &mut r)?,
-            root: root.to_owned(),
-            leaf,
-        })
+        match take_tool(root, &leaf, &mut r) {
+            Ok(args) => Some(Probe { args, root: root.to_owned(), leaf }),
+            Err(error) => {
+                eprintln!("NVIDIA profile check unavailable: {error:#}");
+                None
+            }
+        }
     } else {
         None
     };
