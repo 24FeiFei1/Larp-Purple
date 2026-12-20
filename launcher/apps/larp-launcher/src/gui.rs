@@ -1264,9 +1264,9 @@ impl AppState {
             l.next_read = now + Duration::from_millis(125);
             if let Some(p) = launch::read_prewarm_progress(&root) {
                 let ready = matches!(p.phase.as_str(), "window_ready" | "pipeline_resumed");
-                let stalled = p.phase == "pipeline_wait";
+                let needs_progress = matches!(p.phase.as_str(), "prewarm" | "loading_cache" | "pipeline_wait");
                 l.progress = Some(p);
-                if stalled && l.hidden {
+                if needs_progress && l.hidden {
                     l.hidden = false;
                     return Ok(Some(Action::ShowProgress));
                 }

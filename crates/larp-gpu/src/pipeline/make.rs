@@ -1828,8 +1828,12 @@ fn progress() {
                     };
                     crate::progress::emit("pipeline_wait", made, of, &message);
                 }
-                PipelineDisplay::Resumed => crate::progress::emit("pipeline_resumed", 1, 1, "Rendering resumed"),
-                PipelineDisplay::Startup if hold || waiting > 0 => {
+                PipelineDisplay::Resumed if !hold => {
+                    crate::progress::emit("pipeline_resumed", 1, 1, "Rendering resumed");
+                }
+                state @ (PipelineDisplay::Startup | PipelineDisplay::Rendering | PipelineDisplay::Resumed)
+                    if hold || (matches!(state, PipelineDisplay::Startup) && waiting > 0) =>
+                {
                     let (phase, message) = if loading_cache {
                         ("loading_cache", format!("Loading shader cache ({made} / {of})..."))
                     } else {
@@ -1837,7 +1841,7 @@ fn progress() {
                     };
                     crate::progress::emit(phase, made, of, &message);
                 }
-                PipelineDisplay::Rendering | PipelineDisplay::Startup => {}
+                PipelineDisplay::Rendering | PipelineDisplay::Startup | PipelineDisplay::Resumed => {}
             }
             if waiting == 0 {
                 let since = *empty_since.get_or_insert_with(Instant::now);
@@ -1857,6 +1861,9 @@ fn progress() {
                         preload_done(made);
                     }
                     super::start_post_warmup();
+                    if crate::queue::presented() > 0 {
+                        crate::progress::emit("pipeline_resumed", 1, 1, "Shaders ready");
+                    }
                 }
                 if !HOLD.load(Ordering::Relaxed) {
                     batch_from = FINISHED.load(Ordering::Relaxed);
