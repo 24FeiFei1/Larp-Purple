@@ -34,6 +34,9 @@ fn main() {
         for s in &mut samples {
             s.sort_unstable();
         }
-        println!("{size} bytes x {n}, median us: Vec clone {} slice {}", samples[0][3], samples[1][3]);
+        println!(
+            "{size} bytes x {n}, median us: Vec clone {} slice {}",
+            samples[0][3], samples[1][3]
+        );
     }
 }
