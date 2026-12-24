@@ -396,7 +396,7 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "larp-launcher"
-version = "0.7.1"
+version = "0.8.2"
 dependencies = [
  "anyhow",
  "crc32fast",
@@ -404,6 +404,7 @@ dependencies = [
  "fs2",
  "image",
  "larp-settings",
+ "larp-settings-core",
  "larp-ui",
  "larp-ui-d3d12",
  "percent-encoding",
@@ -428,6 +429,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "ed25519-dalek",
+ "larp-settings-core",
  "rust_decimal",
  "schemars",
  "semver",
@@ -435,6 +437,10 @@ dependencies = [
  "serde_json",
  "sha2",
 ]
+
+[[package]]
+name = "larp-settings-core"
+version = "0.1.0"
 
 [[package]]
 name = "larp-ui"
@@ -678,7 +684,7 @@ dependencies = [
 
 [[package]]
 name = "regex-syntax"
-version = "0.8.12"
+version = "0.8.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 

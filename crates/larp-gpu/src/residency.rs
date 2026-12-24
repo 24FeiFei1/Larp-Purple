@@ -25,12 +25,11 @@
 //! Note: D3D12 requires `SetResidencyPriority` to be called on committed
 //! resources or on the owning `ID3D12Heap` (never on placed resources).
 
-use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use windows::Win32::Foundation::{E_NOINTERFACE, E_NOTIMPL, ERROR_TIMEOUT, HANDLE, WAIT_FAILED};
+use windows::Win32::Foundation::{CloseHandle, E_NOINTERFACE, E_NOTIMPL, ERROR_TIMEOUT, HANDLE, WAIT_FAILED};
 use windows::Win32::Graphics::Direct3D12::{
     D3D12_FENCE_FLAG_NONE, D3D12_HEAP_FLAG_CREATE_NOT_RESIDENT, D3D12_HEAP_FLAG_NONE,
     D3D12_HEAP_FLAGS, D3D12_RESIDENCY_FLAG_DENY_OVERBUDGET, D3D12_RESIDENCY_FLAGS, D3D12_RESIDENCY_PRIORITY,
@@ -244,22 +243,41 @@ static PAGING_BACKOFF: AtomicBool = AtomicBool::new(false);
 const SETTLE_WAIT: Duration = Duration::from_millis(50);
 const GATE_WAIT: Duration = Duration::from_secs(2);
 const PAGING_FALLBACK_POLL: Duration = Duration::from_millis(1);
+const MAX_FREE_FENCES: usize = 64;
 static PAGING: Mutex<Paging> = Mutex::new(Paging {
     free: Vec::new(),
     pending: Vec::new(),
 });
 
-// A timed-out registration can still signal after its thread exits. Keep
-// one event per concurrent waiter, not one leaked handle per thread ever
-// created. A late wake is harmless because wait_until rechecks the fence.
-static PAGING_EVENTS: Mutex<Vec<OwnedHandle>> = Mutex::new(Vec::new());
+struct PagingEvent(Option<HANDLE>);
 
-fn paging_event(pool: &Mutex<Vec<OwnedHandle>>) -> Option<OwnedHandle> {
-    if let Some(event) = pool.lock().unwrap_or_else(|e| e.into_inner()).pop() {
-        return Some(event);
+impl Drop for PagingEvent {
+    fn drop(&mut self) {
+        if let Some(handle) = self.0.take() {
+            // SAFETY: thread-owned event handle; closing it removes our handle
+            // table entry while the kernel keeps the KEVENT alive if any fence
+            // wait still references it.
+            unsafe {
+                let _ = CloseHandle(handle);
+            }
+        }
     }
-    // SAFETY: an unnamed auto-reset event, transferred to a single owner.
-    unsafe { CreateEventW(None, false, false, None).ok().map(|h| OwnedHandle::from_raw_handle(h.0)) }
+}
+
+fn push_capped<T>(pool: &mut Vec<T>, item: T, cap: usize) -> Option<T> {
+    if pool.len() < cap {
+        pool.push(item);
+        None
+    } else {
+        Some(item)
+    }
+}
+
+thread_local! {
+    static PAGING_EVENT: PagingEvent = PagingEvent(
+        // SAFETY: unnamed auto-reset event closed on thread exit by `PagingEvent::drop`.
+        unsafe { CreateEventW(None, false, false, None) }.ok(),
+    );
 }
 
 /// Entries in [`Paging::pending`]: 0 lets [`gate`] and [`settle`] skip the lock.
@@ -365,7 +383,9 @@ pub(crate) fn enqueue(device: &ID3D12Device, resource: &ID3D12Resource) -> bool 
     }
     let mut p = paging();
     if let Err(e) = asked {
-        p.free.push(f);
+        let excess = push_capped(&mut p.free, f, MAX_FREE_FENCES);
+        drop(p);
+        drop(excess);
         ASYNC_COUNTS[1].fetch_add(1, Ordering::Relaxed);
         static SAID: AtomicBool = AtomicBool::new(false);
         if !SAID.swap(true, Ordering::Relaxed) {
@@ -411,7 +431,7 @@ fn owe_residency(device: &ID3D12Device, resource: &ID3D12Resource) {
     crate::cardmem::add(crate::cardmem::LEDGER_DEBT_BYTES, bytes);
 }
 
-fn prune(p: &mut Paging, retired: &mut Vec<ID3D12Resource>) {
+fn prune(p: &mut Paging, retired: &mut Vec<ID3D12Resource>, excess_fences: &mut Vec<PagingFence>) {
     let mut i = 0;
     while i < p.pending.len() {
         // SAFETY: plain fence query (`u64::MAX` once device is removed).
@@ -420,11 +440,14 @@ fn prune(p: &mut Paging, retired: &mut Vec<ID3D12Resource>) {
             let done = p.pending.swap_remove(i);
             retired.push(done.resource);
             if completed != u64::MAX {
-                p.free.push(PagingFence {
+                let pf = PagingFence {
                     device: done.device,
                     fence: done.fence,
                     value: done.value,
-                });
+                };
+                if let Some(excess) = push_capped(&mut p.free, pf, MAX_FREE_FENCES) {
+                    excess_fences.push(excess);
+                }
             }
         } else {
             i += 1;
@@ -467,11 +490,12 @@ pub(crate) fn gate(queue: &ID3D12CommandQueue) -> windows::core::Result<()> {
 #[inline(never)]
 fn gate_pending(queue: &ID3D12CommandQueue) -> windows::core::Result<()> {
     let mut retired = Vec::new();
+    let mut excess_fences = Vec::new();
     let key = queue.as_raw() as usize;
     // Derive the queue's owning device key identically via ID3D12DeviceChild::GetDevice.
     let queue_dev_key = device_key_of(queue);
     let mut p = paging();
-    prune(&mut p, &mut retired);
+    prune(&mut p, &mut retired, &mut excess_fences);
     let mut fallback = Vec::new();
     for e in &mut p.pending {
         if e.waited.contains(&key) {
@@ -508,6 +532,12 @@ fn gate_pending(queue: &ID3D12CommandQueue) -> windows::core::Result<()> {
         }
     }
     drop(p);
+    if !retired.is_empty() {
+        crate::host::retire_release(0, retired);
+    }
+    if !excess_fences.is_empty() {
+        crate::host::retire_release(0, excess_fences);
+    }
     if !fallback.is_empty() {
         let deadline = Instant::now() + GATE_WAIT;
         for (fence, value) in fallback {
@@ -570,15 +600,22 @@ pub(crate) fn settle(resource: &ID3D12Resource, nonblocking: bool) -> Result<(),
 #[inline(never)]
 fn settle_pending(resource: &ID3D12Resource, nonblocking: bool) -> Result<(), Option<PublicationFence>> {
     let mut retired = Vec::new();
+    let mut excess_fences = Vec::new();
     let key = resource.as_raw() as usize;
     let waits: Vec<_> = {
         let mut p = paging();
         let waits = p.pending.iter().filter(|e| e.resource.as_raw() as usize == key).map(|e| {
             PublicationFence { fence: e.fence.clone(), value: e.value }
         }).collect();
-        prune(&mut p, &mut retired);
+        prune(&mut p, &mut retired, &mut excess_fences);
         waits
     };
+    if !retired.is_empty() {
+        crate::host::retire_release(0, retired);
+    }
+    if !excess_fences.is_empty() {
+        crate::host::retire_release(0, excess_fences);
+    }
     let mut deadline = None;
     for wait in waits {
         match wait.status() {
@@ -635,8 +672,7 @@ fn wait_until(
 ) -> windows::core::Result<()> {
     let mut done = completed();
     if done < value && Instant::now() < deadline {
-        let owned = paging_event(&PAGING_EVENTS);
-        let mut event = owned.as_ref().map(|h| HANDLE(h.as_raw_handle())).filter(|&h| register(h).is_ok());
+        let mut event = PAGING_EVENT.with(|event| event.0).filter(|&event| register(event).is_ok());
         let mut spins = 32;
         while done < value {
             let left = deadline.saturating_duration_since(Instant::now());
@@ -656,9 +692,6 @@ fn wait_until(
                 std::thread::sleep(left.min(PAGING_FALLBACK_POLL));
             }
             done = completed();
-        }
-        if let Some(handle) = owned {
-            PAGING_EVENTS.lock().unwrap_or_else(|e| e.into_inner()).push(handle);
         }
     }
     if done < value {
@@ -689,6 +722,17 @@ pub(crate) fn counts() -> [u64; 4] {
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
+
+    #[test]
+    fn free_fence_pool_caps_at_max_and_returns_overflow() {
+        let mut pool = Vec::new();
+        for i in 0..super::MAX_FREE_FENCES {
+            assert_eq!(super::push_capped(&mut pool, i, super::MAX_FREE_FENCES), None);
+        }
+        assert_eq!(pool.len(), super::MAX_FREE_FENCES);
+        assert_eq!(super::push_capped(&mut pool, 999, super::MAX_FREE_FENCES), Some(999));
+        assert_eq!(pool.len(), super::MAX_FREE_FENCES);
+    }
     use std::ffi::OsStr;
     use std::os::windows::io::{AsRawHandle, BorrowedHandle};
     use std::sync::atomic::{AtomicU64, Ordering};
@@ -865,26 +909,6 @@ mod tests {
         assert!(!may_page_async(Some(0), false));
         assert!(!may_page_async(Some(256 << 20), true));
         assert!(!may_page_async(None, true));
-    }
-
-    #[test]
-    fn paging_events_survive_thread_exit_and_late_wakes() {
-        let pool = std::sync::Mutex::new(Vec::new());
-        std::thread::scope(|scope| {
-            let handle = scope.spawn(|| {
-                let event = super::paging_event(&pool).unwrap();
-                let raw = event.as_raw_handle() as usize;
-                pool.lock().unwrap().push(event);
-                raw
-            }).join().unwrap();
-            let reused = super::paging_event(&pool).unwrap();
-            let second = super::paging_event(&pool).unwrap();
-            assert_eq!(reused.as_raw_handle() as usize, handle);
-            assert_ne!(reused.as_raw_handle(), second.as_raw_handle());
-            // SAFETY: the original event is still owned by reused.
-            unsafe { SetEvent(HANDLE(handle as *mut _)) }.unwrap();
-            assert_eq!(unsafe { WaitForSingleObject(HANDLE(second.as_raw_handle()), 0) }, WAIT_TIMEOUT);
-        });
     }
 
     #[test]

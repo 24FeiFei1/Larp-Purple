@@ -1,15 +1,13 @@
 use std::{
-    env,
-    fmt::Write as _,
-    fs,
+    env, fs,
     path::{Path, PathBuf},
     process::Command,
 };
 
 const MANIFEST_XML: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0" xmlns:asmv3="urn:schemas-microsoft-com:asm.v3">
-  <assemblyIdentity version="0.7.1.0" processorArchitecture="amd64" name="LarpPurple.Launcher" type="win32"/>
-  <description>Larp-Purple Launcher</description>
+  <assemblyIdentity version="0.8.2.0" processorArchitecture="amd64" name="LarpPurple.Launcher" type="win32"/>
+  <description>Larp-Purple</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
       <requestedPrivileges>
@@ -30,8 +28,8 @@ const RC_SOURCE: &str = r#"1 24 "lmb-launcher.manifest"
 1 ICON "lmb-launcher.ico"
 
 1 VERSIONINFO
-FILEVERSION 0,7,1,0
-PRODUCTVERSION 0,7,1,0
+FILEVERSION 0,8,2,0
+PRODUCTVERSION 0,8,2,0
 FILEFLAGSMASK 0x3f
 FILEFLAGS 0x0
 FILEOS 0x40004
@@ -43,12 +41,12 @@ BEGIN
     BLOCK "040904B0"
     BEGIN
       VALUE "CompanyName", "Larp-Purple\0"
-      VALUE "FileDescription", "Larp-Purple Launcher\0"
-      VALUE "FileVersion", "0.7.1.0\0"
+      VALUE "FileDescription", "Larp-Purple\0"
+      VALUE "FileVersion", "0.8.2.0\0"
       VALUE "InternalName", "larp-launcher\0"
       VALUE "OriginalFilename", "larp-launcher.exe\0"
       VALUE "ProductName", "Larp-Purple\0"
-      VALUE "ProductVersion", "0.7.1\0"
+      VALUE "ProductVersion", "0.8.2\0"
     END
   END
   BLOCK "VarFileInfo"
@@ -58,7 +56,7 @@ BEGIN
 END
 "#;
 
-/// Generate the monochrome launcher mark as a 32×32 BGRA Windows icon.
+/// Generate a valid 32x32 32-bit BGRA Windows `.ico` with LMB dusk gradient branding.
 fn generate_ico() -> Vec<u8> {
     const W: u32 = 32;
     const H: u32 = 32;
@@ -76,23 +74,35 @@ fn generate_ico() -> Vec<u8> {
     dib.extend_from_slice(&0u32.to_le_bytes());
     dib.extend_from_slice(&0u32.to_le_bytes());
 
-    // Match the L/P strokes in the navigation header.
+    // Bottom-up 32x32 BGRA pixels with rounded corners and cyan-to-magenta dusk gradient
     for row in (0..H).rev() {
+        let ny = row as f32 / (H - 1) as f32;
         for col in 0..W {
-            let mark = ((6..9).contains(&col) && (6..26).contains(&row))
-                || ((6..26).contains(&col) && (23..26).contains(&row))
-                || ((13..16).contains(&col) && (7..21).contains(&row))
-                || ((13..26).contains(&col) && ((7..10).contains(&row) || (15..18).contains(&row)))
-                || ((23..26).contains(&col) && (7..18).contains(&row));
-            let bg = (2..30).contains(&col) && (2..30).contains(&row);
-            let pixel = if mark {
-                [0xf2, 0xf1, 0xf1, 255]
-            } else if bg {
-                [0x26, 0x23, 0x22, 255]
+            let nx = col as f32 / (W - 1) as f32;
+            let dx = (nx - 0.5).abs();
+            let dy = (ny - 0.5).abs();
+            let rx = (dx - 0.34).max(0.0);
+            let ry = (dy - 0.34).max(0.0);
+            let dist = (rx * rx + ry * ry).sqrt();
+            let alpha = if dist <= 0.14 {
+                255u8
+            } else if dist < 0.17 {
+                ((0.17 - dist) / 0.03 * 255.0) as u8
             } else {
-                [0, 0, 0, 0]
+                0u8
             };
-            dib.extend_from_slice(&pixel);
+            let t = (nx * 0.65 + ny * 0.35).clamp(0.0, 1.0);
+            let mut r = (245.0 * (1.0 - t) + 56.0 * t) as u8;
+            let mut g = (78.0 * (1.0 - t) + 216.0 * t) as u8;
+            let mut b = (162.0 * (1.0 - t) + 245.0 * t) as u8;
+            // Subtle dark inner badge border & play chevron
+            let in_play = nx >= 0.36 && nx <= 0.72 && (ny - 0.5).abs() <= (0.72 - nx) * 0.62;
+            if in_play && alpha == 255 {
+                r = 16;
+                g = 14;
+                b = 32;
+            }
+            dib.extend_from_slice(&[b, g, r, alpha]);
         }
     }
     // 1-bpp AND mask (32 bits = 4 bytes per row, 0 = use alpha channel)
@@ -150,43 +160,8 @@ fn compile_rc(out_dir: &Path, rc_path: &Path, res_path: &Path) -> Option<PathBuf
     None
 }
 
-fn build_navigation(out_dir: &Path) {
-    // The checked-in SVG uses one translated group per icon and only polylines.
-    // The painter supplies its own group placement, scale and colors.
-    let svg = include_str!("../../assets/navigation.svg");
-    let mut output = String::new();
-    for name in [
-        "MARK", "HOME", "GRAPHICS", "DISPLAY", "CONTROLS", "TOOLS", "CHEVRON",
-    ] {
-        let (_, group) = svg
-            .split_once(&format!("id=\"{name}\""))
-            .expect("icon group");
-        let (group, _) = group.split_once("</g>").expect("end of icon group");
-        writeln!(output, "const {name}: &[&[[f32; 2]]] = &[").unwrap();
-        for line in group.split("<polyline points=\"").skip(1) {
-            let (points, _) = line.split_once('"').expect("end of polyline");
-            let points: Vec<[f32; 2]> = points
-                .split_ascii_whitespace()
-                .map(|pair| {
-                    let (x, y) = pair.split_once(',').expect("x,y point");
-                    [x.parse().expect("point x"), y.parse().expect("point y")]
-                })
-                .collect();
-            assert!(points.len() >= 2, "empty icon polyline");
-            writeln!(output, "    &{points:?},").unwrap();
-        }
-        writeln!(output, "];").unwrap();
-    }
-    fs::write(out_dir.join("navigation.rs"), output).expect("write navigation vectors");
-}
-
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
-    println!("cargo:rerun-if-changed=../../assets/navigation.svg");
-    build_navigation(&PathBuf::from(
-        env::var_os("OUT_DIR").expect("Cargo OUT_DIR"),
-    ));
-    println!("cargo:rerun-if-env-changed=LARP_PURPLE_REQUIRE_RC");
     // Nothing in the parked supervisor may eagerly import the GUI graphics stack.
     if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
         println!("cargo:rustc-link-arg=delayimp.lib");
@@ -202,10 +177,7 @@ fn main() {
             let _ = fs::write(&ico_path, generate_ico());
             let _ = fs::write(&rc_path, RC_SOURCE);
             if let Some(res) = compile_rc(&out_dir, &rc_path, &res_path) {
-                println!("cargo:rustc-link-arg=/MANIFEST:NO");
                 println!("cargo:rustc-link-arg={}", res.display());
-            } else if env::var_os("LARP_PURPLE_REQUIRE_RC").is_some() {
-                panic!("The Windows SDK resource compiler could not build the launcher resources");
             }
         }
     }
