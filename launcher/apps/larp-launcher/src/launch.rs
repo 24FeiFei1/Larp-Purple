@@ -714,13 +714,16 @@ fn prepare(
 
         let host = frontier::Host::probe(root, cfg.effective_console() == "series-s", hw.clone());
         let (mut vars, mut warnings) = frontier::v07_env(root, &cfg, &host)?;
+        let cache = frontier::resolved_cache_dir(root, &cfg, host.local.as_deref());
+        let pipes = frontier::pipeline_folder(root, &cfg, &cache, &title_id);
+        vars.insert("LARP_PIPELINE_CACHE_DIR".into(), pipes.to_string_lossy().into_owned());
         let mod_inv = mods::inventory::scan(root, &cfg, host.local.as_deref());
         let clean_launch = cfg.mods.clean_launch;
         let mods_active = mod_inv.mods_active(clean_launch);
         let auto_backup_saves = !clean_launch
             && cfg.mods.auto_backup_saves
             && mod_inv.has_trainer_or_mod_active()
-            && !saves::has_backup_with_prefix(root, &title_id, "pre-mods-");
+            && !saves::has_backup_with_prefix(&saves::active_root(root, &cfg.overrides), &title_id, "pre-mods-");
 
         if clean_launch {
             vars.insert("LARP_NO_MODS".into(), "1".into());
@@ -1221,6 +1224,18 @@ pub fn play_with_options(
         _mutex,
     } = plan;
     let root = base.as_path();
+    if use_v07 {
+        let save_root = saves::active_root(root, &vars);
+        let folder = inside(&save_root, Path::new(&format!("data/{title_id}/saves")))?;
+        saves::persistent_folder(&folder)?;
+        fs::create_dir_all(&folder)?;
+        tempfile::NamedTempFile::new_in(&folder).context("Save folder is not writable")?;
+        for key in ["LARP_CACHE_DIR", "LARP_PIPELINE_CACHE_DIR"] {
+            if let Some(path) = vars.get(key) {
+                saves::persistent_folder(Path::new(path))?;
+            }
+        }
+    }
     let _slot = claim_cache_slot(root, slot)?;
     if !use_v07 && r.legacy {
         seed_settings(root, &title_id, &r.version, &game, &vars, screen.as_deref())?;
@@ -1228,7 +1243,7 @@ pub fn play_with_options(
 
     // Trigger non-blocking pre-mod save backup once before the first modded launch when saves exist
     let backup_job = if auto_backup_saves {
-        let root_bg = base.clone();
+        let root_bg = saves::active_root(root, &vars);
         let tid_bg = title_id.clone();
         std::thread::Builder::new()
             .spawn(move || {

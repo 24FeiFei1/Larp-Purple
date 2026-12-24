@@ -283,6 +283,44 @@ fn discover_save_sources_in(
     Ok(out)
 }
 
+pub const SAVE_ROOT: &str = "LARP_PURPLE_SAVE_ROOT";
+
+pub fn active_root(root: &Path, overrides: &Map<String>) -> PathBuf {
+    overrides.get(SAVE_ROOT).filter(|s| !s.is_empty())
+        .map(PathBuf::from).unwrap_or_else(|| root.to_owned())
+}
+
+pub fn persistent_folder(path: &Path) -> Result<()> {
+    ensure!(path.is_absolute(), "Choose an absolute folder");
+    let existing = path.ancestors().find(|p| p.exists()).context("Drive unavailable")?;
+    let resolved = existing.canonicalize()?;
+    if let Ok(temp) = std::env::temp_dir().canonicalize() {
+        ensure!(!resolved.starts_with(temp), "Choose a permanent folder outside Temp");
+    }
+    Ok(())
+}
+
+pub fn copy_to_root(old: &Path, new: &Path, id: &str) -> Result<()> {
+    let rel = import_destination(id)?;
+    let src = inside(old, &rel)?;
+    let dst = inside(new, &rel)?;
+    if canonical_identity(old)? == canonical_identity(new)? {
+        return Ok(());
+    }
+    let parent = dst.parent().context("Missing title folder")?;
+    fs::create_dir_all(parent)?;
+    let staging = tempfile::tempdir_in(parent)?;
+    if !src.try_exists()? {
+        return Ok(());
+    }
+    ensure_apart(&src.canonicalize()?, &dst)?;
+    ensure!(!dst.try_exists()?, "Destination has saves. Choose an unused folder or import first.");
+    let (mut files, mut skipped, mut bytes) = (0, 0, 0);
+    copy_tree_no_links(&src, staging.path(), false, &mut files, &mut skipped, &mut bytes)?;
+    fs::rename(staging.path(), &dst)?;
+    Ok(())
+}
+
 fn copy_tree_no_links(
     src: &Path,
     dst: &Path,
@@ -313,7 +351,13 @@ fn copy_tree_no_links(
                 *skipped += 1;
                 continue;
             }
-            *bytes = bytes.saturating_add(fs::copy(&sp, &dp)?);
+            let mut input = fs::File::open(&sp)?;
+            let mut tmp = tempfile::NamedTempFile::new_in(dst)?;
+            let size = std::io::copy(&mut input, &mut tmp)?;
+            ensure!(size == input.metadata()?.len(), "Save changed while copying");
+            tmp.as_file().sync_all()?;
+            tmp.persist(&dp)?;
+            *bytes = bytes.saturating_add(size);
             *copied += 1;
         }
     }
@@ -351,14 +395,16 @@ pub fn backup_saves_with_prefix(
         n += 1;
     }
     let (mut copied, mut skipped, mut bytes) = (0, 0, 0);
+    let staging = tempfile::Builder::new().prefix(".pending-").tempdir_in(&backups_root)?;
     copy_tree_no_links(
         &saves_dir,
-        &dst,
+        staging.path(),
         false,
         &mut copied,
         &mut skipped,
         &mut bytes,
     )?;
+    fs::rename(staging.path(), &dst)?;
     Ok(Some(dst))
 }
 
@@ -436,7 +482,10 @@ pub fn import_saves(
             fs::create_dir_all(parent)?;
         }
         let mut buf = Vec::new();
-        entry.take(64 << 20).read_to_end(&mut buf)?;
+        let expected = entry.size();
+        ensure!(expected <= 64 << 20, "Save entry exceeds 64 MiB");
+        entry.take((64 << 20) + 1).read_to_end(&mut buf)?;
+        ensure!(buf.len() as u64 == expected, "Incomplete save entry");
         atomic(&target, &buf)?;
         total_bytes = total_bytes.saturating_add(buf.len() as u64);
         copied_files += 1;
@@ -705,7 +754,7 @@ pub fn list_backups(root: &Path, title_id: &str) -> Result<Vec<PathBuf>> {
     let mut dirs = Vec::new();
     for entry in fs::read_dir(&backups_root)? {
         let entry = entry?;
-        if entry.file_type()?.is_dir() {
+        if entry.file_type()?.is_dir() && !entry.file_name().to_string_lossy().starts_with(".pending-") {
             dirs.push(entry.path());
         }
     }

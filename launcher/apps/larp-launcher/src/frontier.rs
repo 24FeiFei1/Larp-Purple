@@ -1124,6 +1124,27 @@ pub fn resolved_cache_dir(root: &Path, cfg: &LmbConfig, local_app_data: Option<&
     managed_cache_dir(root, cfg, local_app_data)
 }
 
+pub fn pipeline_folder(root: &Path, cfg: &LmbConfig, cache: &Path, title: &str) -> PathBuf {
+    if let Some(dir) = cfg.overrides.get("LARP_PIPELINE_CACHE_DIR").filter(|v| !v.trim().is_empty()) {
+        return PathBuf::from(dir.trim().trim_matches('"'));
+    }
+    let settings = root.join(format!("data/{title}/settings.ini"));
+    if let Ok(text) = std::fs::read_to_string(settings) {
+        for line in text.lines().rev() {
+            if let Some((key, value)) = line.split_once('=')
+                && key.trim().eq_ignore_ascii_case("pipeline_cache_dir")
+            {
+                let dir = value.trim().trim_matches('"');
+                if !dir.is_empty() {
+                    return PathBuf::from(dir);
+                }
+                break;
+            }
+        }
+    }
+    cache.join("pipelines")
+}
+
 fn managed_cache_dir(root: &Path, cfg: &LmbConfig, local_app_data: Option<&Path>) -> PathBuf {
     let slot = cfg.meta.cache_slot.trim();
     if valid_cache_epoch(slot) {
@@ -1950,6 +1971,9 @@ pub fn v07_env(root: &Path, cfg: &LmbConfig, host: &Host) -> Result<(Map<String>
         } else {
             out.insert(key, value.clone());
         }
+    }
+    if !cfg.overrides.contains_key("LARP_ASYNC_GAMESAVE") {
+        out.insert("LARP_ASYNC_GAMESAVE".into(), "0".into());
     }
     let warnings = guardrails_for_pipeline(root, cfg, &host.gpu, &effective)
         .into_iter()

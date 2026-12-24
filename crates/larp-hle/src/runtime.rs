@@ -118,6 +118,9 @@ impl Title {
     /// Where game saves live: next to persistent local storage, under the
     /// data directory, never the cache.
     pub fn saves(&self) -> PathBuf {
+        if let Some(root) = std::env::var_os("LARP_PURPLE_SAVE_ROOT").filter(|v| !v.is_empty()) {
+            return PathBuf::from(root).join(format!("data/{:08X}/saves", self.id));
+        }
         self.storage.with_file_name("saves")
     }
 

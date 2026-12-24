@@ -1678,7 +1678,7 @@ impl AppState {
             "Zip of logs for a bug report"
         };
         let tiles: [(u32, &str, String); 12] = [
-            (SHADERS, "Shader cache", cache),
+            (SHADERS, "Shaders & pipelines", cache),
             (
                 SAVES,
                 "Save manager",
@@ -1859,7 +1859,10 @@ impl AppState {
         }
     }
     fn shader(&mut self, p: &mut Painter, x: f32, y: f32) {
-        self.back(p, x, y, "Shader cache");
+        self.back(p, x, y, "Shaders & pipelines");
+        let path = format!("Pipelines · {}", self.pipeline_folder().display());
+        let line = fit(p, &path, 1160., 16.);
+        label(p, &line, x + 48., y + 568., 16., WHITE);
         let dir = self.cache_dir();
         let r = Rect::new(x + 48., y + 170., 1184., 92.);
         boxy(p, r, PANEL.with_alpha(235));
@@ -1905,7 +1908,7 @@ impl AppState {
                 *active,
             );
         }
-        let row_b = [(CACHE_OPEN, "Open folder"), (CACHE_CLEAR, "Clear cache")];
+        let row_b = [(CACHE_OPEN, "Open cache"), (CACHE_CLEAR, "Clear cache"), (PIPELINES_OPEN, "Open pipelines")];
         for (i, (id, text)) in row_b.iter().enumerate() {
             self.button(
                 p,
@@ -1948,7 +1951,9 @@ impl AppState {
     }
     fn saves(&mut self, p: &mut Painter, x: f32, y: f32) {
         self.back(p, x, y, "Save manager");
-        label(p, "Found save folders", x + 48., y + 190., 17., PINK);
+        let path = format!("Active · {}", self.save_folder().display());
+        let line = fit(p, &path, 1160., 16.);
+        label(p, &line, x + 48., y + 186., 16., PINK);
         let sources = self.save_sources.clone();
         if sources.is_empty() {
             label(
@@ -1994,6 +1999,8 @@ impl AppState {
             "Import from folder…",
             false,
         );
+        self.button(p, SAVE_LOCATION, Rect::new(x + 568., mid, 282., 48.), "Choose save location…", false);
+        self.button(p, SAVE_OPEN, Rect::new(x + 862., mid, 246., 48.), "Open saves", false);
         label(p, "Backups", x + 48., mid + 90., 17., PINK);
         let backups = self.backups.clone();
         if backups.is_empty() {

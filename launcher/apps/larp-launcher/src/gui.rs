@@ -95,6 +95,9 @@ const CONFIRM_CLEAN: u32 = 48;
 const DEVELOPER: u32 = 49;
 const DESKTOP: u32 = 53;
 const INCLUDE_SAVE: u32 = 54;
+const SAVE_LOCATION: u32 = 2201;
+const SAVE_OPEN: u32 = 2202;
+const PIPELINES_OPEN: u32 = 2203;
 const CACHE_PICK: u32 = 55;
 const CACHE_RESET: u32 = 56;
 const RAW_TOGGLE: u32 = 57;
@@ -239,6 +242,7 @@ pub enum Action {
     None,
     Play,
     Pick,
+    PickSaveRoot,
     PickCache,
     PickSave,
     PickModFiles,
@@ -2135,7 +2139,40 @@ impl AppState {
         self.refresh_achievements();
         Ok(())
     }
+    fn save_root(&self) -> PathBuf {
+        saves::active_root(&self.root, &self.cfg.overrides)
+    }
+
+    fn save_folder(&self) -> PathBuf {
+        self.save_root().join(format!("data/{}/saves", self.title_id()))
+    }
+
+    fn pipeline_folder(&self) -> PathBuf {
+        frontier::pipeline_folder(&self.root, &self.cfg, &self.cache_dir(), &self.title_id())
+    }
+
+    pub fn choose_save_root(&mut self, dir: PathBuf) -> Result<()> {
+        self.require_settings_writer()?;
+        self.sync_external_if_clean();
+        saves::persistent_folder(&dir)?;
+        let raw = dir.to_str().context("Path encoding")?.to_owned();
+        ensure!(dir.is_dir() && !raw.contains(['"', '\r', '\n']), "Choose an existing folder");
+        let cache = self.cache_dir();
+        ensure!(!dir.starts_with(cache) && !dir.starts_with(self.pipeline_folder()),
+            "Select a folder outside the cache");
+        saves::copy_to_root(&self.save_root(), &dir, &self.title_id())?;
+        self.save_now("Save location updated · original files kept", |c| {
+            c.overrides.insert(saves::SAVE_ROOT.into(), raw);
+            Ok(())
+        })?;
+        self.refresh_saves();
+        Ok(())
+    }
+
     pub fn choose_cache_dir(&mut self, dir: PathBuf) -> Result<()> {
+        saves::persistent_folder(&dir)?;
+        ensure!(!self.save_folder().starts_with(&dir) && !dir.starts_with(self.save_folder()),
+            "Choose a cache outside save storage");
         let raw = dir.to_str().context("Path encoding")?.trim().to_owned();
         ensure!(
             !raw.contains(['"', '\'', '\r', '\n', '\0']),
@@ -2408,7 +2445,7 @@ impl AppState {
     }
     pub fn import_saves_from(&mut self, dir: PathBuf) -> Result<()> {
         ensure!(self.writable(), "Read only");
-        let root = self.root.clone();
+        let root = self.save_root();
         let tid = saves::import_title_id(&self.title_id(), &dir)?;
         self.start("Importing saves", move |_| {
             Ok(Job::Imported(saves::import_saves(
@@ -2418,8 +2455,8 @@ impl AppState {
     }
     fn refresh_saves(&mut self) {
         let tid = self.title_id();
-        self.save_sources = saves::discover_save_sources(&self.root, &tid, &[]).unwrap_or_default();
-        self.backups = saves::list_backups(&self.root, &tid).unwrap_or_default();
+        self.save_sources = saves::discover_save_sources(&self.save_root(), &tid, &[self.root.clone()]).unwrap_or_default();
+        self.backups = saves::list_backups(&self.save_root(), &tid).unwrap_or_default();
     }
     pub(crate) fn refresh_mods(&mut self) {
         self.mod_inv = mods::inventory::scan(&self.root, &self.cfg, self.local_app_data.as_deref());
@@ -3307,7 +3344,15 @@ impl AppState {
                     Ok(Job::Cache(frontier::clear_cache(&dir)?))
                 })?;
             }
+            SAVE_LOCATION if self.writable() => return Ok(Action::PickSaveRoot),
+            SAVE_OPEN | PIPELINES_OPEN => {
+                let dir = if id == SAVE_OPEN { self.save_folder() } else { self.pipeline_folder() };
+                saves::persistent_folder(&dir)?;
+                fs::create_dir_all(&dir)?;
+                return Ok(Action::Open(dir));
+            }
             SAVE_BACKUP => {
+                let root = self.save_root();
                 ensure!(self.writable(), "Read only");
                 let tid = self.title_id();
                 self.start("Backing up saves", move |_| {
@@ -3325,6 +3370,7 @@ impl AppState {
                 self.import_saves_from(source)?;
             }
             BACKUP..900 => {
+                let root = self.save_root();
                 ensure!(self.writable(), "Read only");
                 let dir = self
                     .backups
