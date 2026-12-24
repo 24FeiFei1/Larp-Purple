@@ -1230,6 +1230,8 @@ pub fn play_with_options(
         saves::persistent_folder(&folder)?;
         fs::create_dir_all(&folder)?;
         tempfile::NamedTempFile::new_in(&folder).context("Save folder is not writable")?;
+        saves::before_play(&save_root, &title_id, vars.get(saves::AUTO_BACKUP).is_some_and(|v| v == "1"))
+            .context("Could not back up saves before play")?;
         for key in ["LARP_CACHE_DIR", "LARP_PIPELINE_CACHE_DIR"] {
             if let Some(path) = vars.get(key) {
                 let dir = Path::new(path);

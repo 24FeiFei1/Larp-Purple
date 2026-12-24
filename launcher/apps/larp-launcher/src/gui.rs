@@ -95,6 +95,14 @@ const CONFIRM_CLEAN: u32 = 48;
 const DEVELOPER: u32 = 49;
 const DESKTOP: u32 = 53;
 const INCLUDE_SAVE: u32 = 54;
+const AUTO_SAVE_BACKUP: u32 = 2407;
+const BACKUPS_OPEN: u32 = 2408;
+const BACKUPS_NEXT: u32 = 2409;
+const BACKUPS_PREV: u32 = 2410;
+const SAVES_NEXT: u32 = 2411;
+const SAVES_PREV: u32 = 2412;
+const STORAGE_REFRESH: u32 = 2413;
+const SAVE_ROWS: usize = 4;
 const PIPELINES_PICK: u32 = 2405;
 const PIPELINES_RESET: u32 = 2406;
 const STREAMLINE_DOWNLOAD: u32 = 2404;
@@ -425,6 +433,10 @@ pub struct AppState {
     snapshots: Vec<store::SnapshotInfo>,
     save_sources: Vec<saves::SaveSource>,
     backups: Vec<PathBuf>,
+    backup_offset: usize,
+    source_offset: usize,
+    save_stats: (usize, u64, u64),
+    catalog_sizes: [Option<u64>; 2],
     last_report: Option<PathBuf>,
     mod_inv: mods::ModInventory,
     mod_filter: ModFilter,
@@ -653,6 +665,10 @@ impl AppState {
             snapshots: vec![],
             save_sources: vec![],
             backups: vec![],
+            backup_offset: 0,
+            source_offset: 0,
+            save_stats: (0, 0, 0),
+            catalog_sizes: [None; 2],
             last_report: None,
             mod_inv: mods::ModInventory::default(),
             mod_filter: ModFilter::All,
@@ -2173,7 +2189,9 @@ impl AppState {
         self.save_now("Pipeline folder saved · existing files kept", |c| {
             c.overrides.insert(frontier::PIPELINE_DIR.into(), raw);
             Ok(())
-        })
+        })?;
+        self.refresh_catalogs();
+        Ok(())
     }
 
     pub fn choose_save_root(&mut self, dir: PathBuf) -> Result<()> {
@@ -2224,7 +2242,15 @@ impl AppState {
         self.refresh_cache_size();
         Ok(())
     }
+    fn refresh_catalogs(&mut self) {
+        let dir = self.pipeline_folder();
+        self.catalog_sizes = ["created-pipelines.bin", "created-shaders.bin"].map(|name| {
+            fs::metadata(dir.join(name)).ok().filter(|m| m.is_file()).map(|m| m.len())
+        });
+    }
+
     pub(crate) fn refresh_cache_size(&mut self) {
+        self.refresh_catalogs();
         self.cache_bytes = frontier::cache_size_bytes(&self.cache_dir());
     }
     pub(crate) fn is_portable_cache(&self) -> bool {
@@ -2493,6 +2519,9 @@ impl AppState {
         let tid = self.title_id();
         self.save_sources = saves::discover_save_sources(&self.save_root(), &tid, &[]).unwrap_or_default();
         self.backups = saves::list_backups(&self.save_root(), &tid).unwrap_or_default();
+        self.save_stats = saves::summarize_dir(&self.save_folder());
+        self.backup_offset = 0;
+        self.source_offset = 0;
     }
     pub(crate) fn refresh_mods(&mut self) {
         self.mod_inv = mods::inventory::scan(&self.root, &self.cfg, self.local_app_data.as_deref());
@@ -3321,7 +3350,39 @@ impl AppState {
                     .clone();
                 return self.crash_fix(fix);
             }
-            SHADERS => self.goto(Shader),
+            SHADERS => {
+                self.refresh_catalogs();
+                self.goto(Shader)
+            }
+            STORAGE_REFRESH => {
+                if self.page == Shader {
+                    self.refresh_cache_size();
+                } else {
+                    self.refresh_saves();
+                }
+            }
+            AUTO_SAVE_BACKUP => {
+                self.save_now("Backup preference saved", |cfg| {
+                    if cfg.overrides.get(saves::AUTO_BACKUP).is_some_and(|v| v == "1") {
+                        cfg.overrides.remove(saves::AUTO_BACKUP);
+                    } else {
+                        cfg.overrides.insert(saves::AUTO_BACKUP.into(), "1".into());
+                    }
+                    Ok(())
+                })?;
+            }
+            BACKUPS_OPEN => {
+                let title = self.title_id();
+                ensure!(title != discover::UNSET_TITLE_ID, "Select your game folder first");
+                let dir = core::inside(&self.save_root(), Path::new(&format!("data/{title}/save-backups")))?;
+                saves::persistent_folder(&dir)?;
+                fs::create_dir_all(&dir)?;
+                return Ok(Action::Open(dir));
+            }
+            BACKUPS_NEXT if self.backup_offset + SAVE_ROWS < self.backups.len() => self.backup_offset += SAVE_ROWS,
+            BACKUPS_PREV => self.backup_offset = self.backup_offset.saturating_sub(SAVE_ROWS),
+            SAVES_NEXT if self.source_offset + SAVE_ROWS < self.save_sources.len() => self.source_offset += SAVE_ROWS,
+            SAVES_PREV => self.source_offset = self.source_offset.saturating_sub(SAVE_ROWS),
             SAVES => {
                 self.refresh_saves();
                 self.goto(Saves)
@@ -3362,6 +3423,7 @@ impl AppState {
                     c.overrides.remove(frontier::PIPELINE_DIR);
                     Ok(())
                 })?;
+                self.refresh_catalogs();
             }
             CACHE_PICK if self.writable() => return Ok(Action::PickCache),
             CACHE_PORTABLE if self.writable() => self.use_portable_cache()?,
@@ -3422,7 +3484,7 @@ impl AppState {
             SAVE_SOURCE..BACKUP => {
                 let source = self
                     .save_sources
-                    .get((id - SAVE_SOURCE) as usize)
+                    .get(self.source_offset + (id - SAVE_SOURCE) as usize)
                     .context("Save folder not found")?
                     .path
                     .clone();
@@ -3433,7 +3495,7 @@ impl AppState {
                 let root = self.save_root();
                 let dir = self
                     .backups
-                    .get((id - BACKUP) as usize)
+                    .get(self.backup_offset + (id - BACKUP) as usize)
                     .context("Backup not found")?
                     .clone();
                 let tid = self.title_id();

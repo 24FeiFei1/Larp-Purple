@@ -1896,6 +1896,10 @@ impl AppState {
         ].into_iter().enumerate() {
             self.button(p, id, Rect::new(x + 48. + i as f32 * 298., y + 640., 286., 46.), text, false);
         }
+        let sizes = self.catalog_sizes.map(|size| size.map(legacy_cache::readable).unwrap_or_else(|| "Not built yet".into()));
+        let catalogs = format!("Pipeline catalog · {}     Shader catalog · {}", sizes[0], sizes[1]);
+        label(p, &catalogs, x + 48., y + 724., 16., SUB);
+        self.button(p, STORAGE_REFRESH, Rect::new(x + 942., y + 640., 286., 46.), "Refresh sizes", false);
         let dir = self.cache_dir();
         let r = Rect::new(x + 48., y + 170., 1184., 92.);
         boxy(p, r, PANEL.with_alpha(235));
@@ -1991,75 +1995,57 @@ impl AppState {
         };
         let line = fit(p, &path, 1160., 16.);
         label(p, &line, x + 48., y + 186., 16., PINK);
-        let sources = self.save_sources.clone();
-        if sources.is_empty() {
-            label(
-                p,
-                "No other saves found. Use Import from folder…",
-                x + 48.,
-                y + 230.,
-                16.,
-                SUB,
-            );
+        let auto = self.cfg.overrides.get(saves::AUTO_BACKUP).is_some_and(|v| v == "1");
+        let stats = format!("{} files · {}    /    {} backups",
+            self.save_stats.0, legacy_cache::readable(self.save_stats.1), self.backups.len());
+        label(p, &stats, x + 48., y + 219., 16., SUB);
+        for (i, (id, text)) in [
+            (SAVE_LOCATION, "Choose save location…"), (SAVE_OPEN, "Open saves"),
+            (SAVE_BACKUP, "Back up now"), (BACKUPS_OPEN, "Open backups"),
+        ].into_iter().enumerate() {
+            self.button(p, id, Rect::new(x + 48. + i as f32 * 299., y + 242., 286., 46.), text, false);
         }
-        for (i, src) in sources.iter().take(4).enumerate() {
-            let r = Rect::new(x + 48., y + 204. + i as f32 * 60., 1184., 52.);
-            boxy(p, r, PANEL.with_alpha(235));
-            let line = format!(
-                "{} · {} saves · {}",
-                src.label,
-                src.slot_count,
-                legacy_cache::readable(src.total_bytes)
-            );
-            let t = fit(p, &line, 980., 16.);
-            label(p, &t, r.x + 18., r.y + 32., 16., WHITE);
-            self.button(
-                p,
-                SAVE_SOURCE + i as u32,
-                Rect::new(r.right() - 150., r.y + 7., 140., 38.),
-                "Import",
-                false,
-            );
+        self.button(p, AUTO_SAVE_BACKUP, Rect::new(x + 48., y + 300., 370., 44.),
+            if auto { "Back up before play · On" } else { "Back up before play · Off" }, auto);
+        label(p, "Only changed saves are copied.", x + 438., y + 328., 16., SUB);
+        self.button(p, STORAGE_REFRESH, Rect::new(x + 1050., y + 300., 181., 44.), "Refresh", false);
+        for column in 0..2 {
+            let left = x + 48. + column as f32 * 602.;
+            let (title, offset, total, prev, next) = if column == 0 {
+                ("Other saves", self.source_offset, self.save_sources.len(), SAVES_PREV, SAVES_NEXT)
+            } else {
+                ("Backups", self.backup_offset, self.backups.len(), BACKUPS_PREV, BACKUPS_NEXT)
+            };
+            label(p, title, left, y + 390., 18., WHITE);
+            if total == 0 {
+                let empty = if column == 0 { "No other saves found" } else { "No backups yet" };
+                label(p, empty, left, y + 446., 16., SUB);
+            }
+            if offset > 0 {
+                self.button(p, prev, Rect::new(left + 338., y + 364., 120., 34.), "Previous", false);
+            }
+            if offset + SAVE_ROWS < total {
+                self.button(p, next, Rect::new(left + 466., y + 364., 116., 34.), "Next", false);
+            }
+            for row in 0..total.saturating_sub(offset).min(SAVE_ROWS) {
+                let i = offset + row;
+                let r = Rect::new(left, y + 410. + row as f32 * 64., 582., 56.);
+                boxy(p, r, PANEL.with_alpha(235));
+                let (name, action, id) = if column == 0 {
+                    let source = &self.save_sources[i];
+                    (format!("{} · {}", source.label, legacy_cache::readable(source.total_bytes)),
+                        "Import", SAVE_SOURCE + row as u32)
+                } else {
+                    let name = self.backups[i].file_name().unwrap_or_default().to_string_lossy();
+                    (name.into_owned(), "Restore", BACKUP + row as u32)
+                };
+                let text = fit(p, &name, 414., 16.);
+                label(p, &text, left + 16., r.y + 34., 16., WHITE);
+                self.button(p, id, Rect::new(left + 442., r.y + 8., 130., 40.), action, false);
+            }
         }
-        let mid = y + 204. + sources.len().clamp(1, 4) as f32 * 60. + 16.;
-        self.button(
-            p,
-            SAVE_BACKUP,
-            Rect::new(x + 48., mid, 236., 48.),
-            "Back up now",
-            false,
-        );
-        self.button(
-            p,
-            SAVE_PICK,
-            Rect::new(x + 296., mid, 260., 48.),
-            "Import from folder…",
-            false,
-        );
-        self.button(p, SAVE_LOCATION, Rect::new(x + 568., mid, 282., 48.), "Choose save location…", false);
-        self.button(p, SAVE_OPEN, Rect::new(x + 862., mid, 246., 48.), "Open saves", false);
-        label(p, "Backups", x + 48., mid + 90., 17., PINK);
-        let backups = self.backups.clone();
-        if backups.is_empty() {
-            label(p, "No backups yet", x + 48., mid + 124., 16., SUB);
-        }
-        for (i, dir) in backups.iter().take(4).enumerate() {
-            let r = Rect::new(x + 48., mid + 104. + i as f32 * 56., 1184., 48.);
-            boxy(p, r, PANEL.with_alpha(235));
-            let name = dir
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            let t = fit(p, &name, 980., 15.);
-            label(p, &t, r.x + 18., r.y + 30., 15., WHITE);
-            self.button(
-                p,
-                BACKUP + i as u32,
-                Rect::new(r.right() - 150., r.y + 6., 140., 36.),
-                "Restore",
-                false,
-            );
-        }
+        self.button(p, SAVE_PICK, Rect::new(x + 48., y + 678., 285., 44.), "Import from folder…", false);
+        label(p, "Restore keeps the previous saves as a backup.", x + 650., y + 706., 16., SUB);
     }
     fn history(&mut self, p: &mut Painter, x: f32, y: f32) {
         self.back(p, x, y, "Snapshots");

@@ -29,6 +29,8 @@ En yeni Windows ZIP dosyasını [GitHub Releases](https://github.com/24FeiFei1/L
 
 ZIP dosyasını Temp dışında kalıcı bir klasöre çıkarın. Oyunu seçip **Tools → Save manager → Choose save location** düğmesine basın. Kayıtlar seçtiğiniz klasörde <code>data/oyun-kimliği/saves</code> altına kopyalanır. Eski kopya yerinde kalır. Hedefte kayıt varsa farklı bir klasör seçin veya **Import from folder** ile içe aktarın. Güncellemede lmb.toml dosyasını koruyun. Temiz kurulumda oyunu başlatmadan önce eski kayıt konumunu yeniden seçin.
 
+**Back up before play** seçeneği açıksa oyun öncesinde değişen kayıtlar yedeklenir. Yedekler siz silene kadar tutulur. Geri yükleme öncesindeki ilerlemeniz ayrı bir yedek olarak korunur. **Open backups** ile klasörü açıp yedekleri başka bir diske kopyalayabilirsiniz.
+
 **Tools → Shaders & pipelines** ekranında **Choose pipeline folder** ile ayrı bir konum seçebilir, **Open pipelines** ile klasörü açabilir ve **Reset to default** ile varsayılan yola dönebilirsiniz. Eski pipeline dosyaları yerinde kalır. Önbellek varsayılan olarak %LOCALAPPDATA%\\Larp-Purple altında tutulur. Önbelleği silerseniz shader’lar yeniden derlenir.
 
 ## Mimari

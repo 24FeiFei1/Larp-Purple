@@ -65,7 +65,7 @@ pub fn canonical_identity(path: &Path) -> Result<String> {
     }
 }
 
-fn summarize_dir(dir: &Path) -> (usize, u64, u64) {
+pub fn summarize_dir(dir: &Path) -> (usize, u64, u64) {
     let mut count = 0usize;
     let mut bytes = 0u64;
     let mut newest = 0u64;
@@ -284,6 +284,7 @@ fn discover_save_sources_in(
     Ok(out)
 }
 
+pub const AUTO_BACKUP: &str = "LARP_PURPLE_BACKUP_BEFORE_PLAY";
 pub const SAVE_ROOT: &str = "LARP_PURPLE_SAVE_ROOT";
 
 pub fn active_root(root: &Path, overrides: &Map<String>) -> PathBuf {
@@ -383,6 +384,58 @@ fn copy_tree_no_links(
             *copied += 1;
         }
     }
+    Ok(())
+}
+
+// Hash file names and contents in a stable order. File times alone miss
+// restores, and comparing only byte counts misses same-size progress changes.
+fn snapshot_id(root: &Path) -> Result<[u8; 32]> {
+    use sha2::{Digest, Sha256};
+    let mut state = Sha256::new();
+    let mut pending = vec![root.to_owned()];
+    while let Some(dir) = pending.pop() {
+        no_link(&dir)?;
+        let mut entries = fs::read_dir(dir)?.collect::<std::io::Result<Vec<_>>>()?;
+        entries.sort_by_key(|entry| entry.file_name());
+        for entry in entries {
+            let path = entry.path();
+            no_link(&path)?;
+            if entry.file_type()?.is_dir() {
+                pending.push(path);
+            } else if entry.file_type()?.is_file() {
+                let name = path.strip_prefix(root)?.as_os_str().as_encoded_bytes();
+                state.update((name.len() as u64).to_le_bytes());
+                state.update(name);
+                let mut file = fs::File::open(path)?;
+                state.update(file.metadata()?.len().to_le_bytes());
+                let mut buffer = [0u8; 16384];
+                loop {
+                    let n = file.read(&mut buffer)?;
+                    if n == 0 {
+                        break;
+                    }
+                    state.update(&buffer[..n]);
+                }
+            }
+        }
+    }
+    Ok(state.finalize().into())
+}
+
+pub fn before_play(root: &Path, title: &str, enabled: bool) -> Result<()> {
+    if !enabled || title == discover::UNSET_TITLE_ID {
+        return Ok(());
+    }
+    let active = inside(root, &import_destination(title)?)?;
+    if !active.try_exists()? || summarize_dir(&active).0 == 0 {
+        return Ok(());
+    }
+    if let Some(previous) = list_backups(root, title)?.into_iter().find(|dir| {
+        dir.file_name().is_some_and(|n| n.to_string_lossy().starts_with("auto-"))
+    }) && snapshot_id(&previous)? == snapshot_id(&active)? {
+        return Ok(());
+    }
+    backup_saves_with_prefix(root, title, "auto-")?;
     Ok(())
 }
 
@@ -780,8 +833,9 @@ pub fn list_backups(root: &Path, title_id: &str) -> Result<Vec<PathBuf>> {
             dirs.push(entry.path());
         }
     }
-    dirs.sort();
-    dirs.reverse();
+    dirs.sort_by_cached_key(|path| {
+        std::cmp::Reverse((path.metadata().and_then(|m| m.modified()).ok(), path.clone()))
+    });
     Ok(dirs)
 }
 
@@ -795,7 +849,29 @@ pub fn restore_backup(root: &Path, title_id: &str, backup_dir: &Path) -> Result<
         "Backup must reside under data/{title_id}/save-backups"
     );
     let dst_saves = inside(root, &import_destination(title_id)?)?;
-    import_dir(root, title_id, &canon_b, &dst_saves, false)
+    ensure!(!canon_b.file_name().is_some_and(|n| n.to_string_lossy().starts_with(".pending-")),
+        "Incomplete backup");
+    let mut result = ImportResult::default();
+    let stage = tempfile::Builder::new().prefix(".pending-").tempdir_in(&backups_root)?;
+    copy_tree_no_links(&canon_b, stage.path(), false, &mut result.copied_files,
+        &mut result.skipped_existing, &mut result.total_bytes)?;
+    ensure!(result.copied_files > 0 && snapshot_id(stage.path())? == snapshot_id(&canon_b)?,
+        "Backup is empty or incomplete. Active saves were not changed");
+    // Replace the entire snapshot. Overlaying files leaves newer vN directories
+    // which XGameSave would prefer over the version just restored.
+    if dst_saves.try_exists()? {
+        let previous = backups_root.join(format!("before-restore-{}-{}", timestamp_slug(), nonce()));
+        fs::rename(&dst_saves, &previous)?;
+        result.backup_dir = Some(previous);
+    }
+    if let Err(err) = fs::rename(stage.path(), &dst_saves) {
+        if let Some(previous) = &result.backup_dir {
+            fs::rename(previous, &dst_saves)
+                .with_context(|| format!("Previous progress preserved at {}", previous.display()))?;
+        }
+        return Err(err.into());
+    }
+    Ok(result)
 }
 
 #[cfg(test)]
@@ -1012,6 +1088,31 @@ mod tests {
         seed(&picked.join("data").join(TID).join("saves"))?;
         import_saves(&root, TID, &picked, true)?;
         assert_eq!(files(&root.join("data"))?, seeded(TID));
+        Ok(())
+    }
+
+    #[test]
+    fn preplay_snapshots_skip_duplicates_and_restore_excludes_newer_versions() -> Result<()> {
+        let d = tempfile::tempdir()?;
+        let root = d.path();
+        let active = root.join(import_destination(TID)?);
+        seed(&active)?;
+        before_play(root, TID, false)?;
+        assert!(list_backups(root, TID)?.is_empty());
+        before_play(root, TID, true)?;
+        before_play(root, TID, true)?;
+        let backups = list_backups(root, TID)?;
+        assert_eq!(backups.len(), 1);
+        let slot = active.join(XUID).join("slot1.sav");
+        fs::write(&slot, b"slot-two")?;
+        before_play(root, TID, true)?;
+        assert_eq!(list_backups(root, TID)?.len(), 2);
+        fs::create_dir_all(active.join("v9"))?;
+        fs::write(active.join("v9/progress"), b"newer")?;
+        let previous = restore_backup(root, TID, &backups[0])?.backup_dir.context("prior snapshot")?;
+        assert_eq!(fs::read(&slot)?, b"slot-one");
+        assert!(!active.join("v9").exists());
+        assert_eq!(fs::read(previous.join("v9/progress"))?, b"newer");
         Ok(())
     }
 

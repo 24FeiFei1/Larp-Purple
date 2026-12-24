@@ -34,6 +34,10 @@ fn purple_pipeline_picker_persists_opens_and_resets_independently() -> Result<()
     let (env, _) = frontier::v07_env(&a.root, &cfg, &frontier::Host::default())?;
     assert_eq!(Path::new(&env[frontier::PIPELINE_DIR]), destination);
     assert_eq!(a.pipeline_folder(), destination);
+    fs::write(destination.join("created-pipelines.bin"), b"test")?;
+    frame(&mut a)?;
+    click(&mut a, STORAGE_REFRESH)?;
+    assert_eq!(a.catalog_sizes, [Some(4), None]);
     frame(&mut a)?;
     assert!(matches!(click(&mut a, PIPELINES_OPEN)?, Action::Open(path) if path == destination));
     frame(&mut a)?;
@@ -61,6 +65,22 @@ fn purple_save_location_survives_reload_and_opens_the_selected_title() -> Result
     assert!(old.join("slot.sav").is_file());
     a.goto(Page::Saves);
     frame(&mut a)?;
+    click(&mut a, AUTO_SAVE_BACKUP)?;
+    assert_eq!(saved(&a)?.overrides[saves::AUTO_BACKUP], "1");
+    for _ in 0..5 {
+        saves::backup_saves(&destination, &a.title_id())?;
+    }
+    frame(&mut a)?;
+    click(&mut a, STORAGE_REFRESH)?;
+    assert_eq!(a.backups.len(), 5);
+    frame(&mut a)?;
+    click(&mut a, BACKUPS_NEXT)?;
+    assert_eq!(a.backup_offset, SAVE_ROWS);
+    frame(&mut a)?;
+    click(&mut a, BACKUPS_PREV)?;
+    assert_eq!(a.backup_offset, 0);
+    frame(&mut a)?;
+    assert!(matches!(click(&mut a, BACKUPS_OPEN)?, Action::Open(path) if path.ends_with("save-backups")));
     assert!(matches!(click(&mut a, SAVE_LOCATION)?, Action::PickSaveRoot));
     assert!(matches!(click(&mut a, SAVE_OPEN)?, Action::Open(path) if path == a.save_folder()));
     Ok(())
