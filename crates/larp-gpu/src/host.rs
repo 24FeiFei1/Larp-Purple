@@ -10419,13 +10419,8 @@ fn relay_worker() {
             }
             Err((None, t4_target)) => {
                 let waiting = std::time::Instant::now();
-                let waited = host.t4_queue.get().and_then(Option::as_ref).map_or(Ok(()), |q| unsafe {
-                    q.fence.SetEventOnCompletion(t4_target, event).map(|()| {
-                        wait_card(event, "the relay (t4)");
-                    })
-                });
-                if waited.is_err() {
-                    std::thread::sleep(std::time::Duration::from_millis(1));
+                if let Some(q) = host.t4_queue.get().and_then(Option::as_ref) {
+                    wait_card(&q.fence, t4_target, event, "the relay (t4)");
                 }
                 host.sweep_t4_retired();
                 RELAY_STATS[2].fetch_add(waiting.elapsed().as_micros() as u64, Ordering::Relaxed);

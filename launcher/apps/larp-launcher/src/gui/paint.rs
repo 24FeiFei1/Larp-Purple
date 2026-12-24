@@ -5,21 +5,21 @@ use image::{
 };
 use larp_launcher::preflight::{HealthCheck, HealthSeverity};
 
-pub(super) const WHITE: Rgba = Rgba::hex(0xfffaff);
-pub(super) const SUB: Rgba = Rgba::hex(0xc9c6dc);
-pub(super) const CYAN: Rgba = Rgba::hex(0x67f4ed);
+pub(super) const WHITE: Rgba = Rgba::hex(0xf6f1fa);
+pub(super) const SUB: Rgba = Rgba::hex(0xc1b8c8);
+pub(super) const CYAN: Rgba = Rgba::hex(0xc59af5);
 pub(super) const GREEN: Rgba = Rgba::hex(0x6ee7b7);
-pub(super) const PINK: Rgba = Rgba::hex(0xff94b8);
-pub(super) const AMBER: Rgba = Rgba::hex(0xffc573);
-pub(super) const BASE: Rgba = Rgba::hex(0x100e20);
-pub(super) const PANEL: Rgba = Rgba::hex(0x201c33);
-pub(super) const LINE: Rgba = Rgba::hex(0x4a415f);
-pub(super) const DARK: Rgba = Rgba::hex(0x14090c);
-pub(super) const ALERT: Rgba = Rgba::hex(0x482239);
+pub(super) const PINK: Rgba = Rgba::hex(0xf0a6a0);
+pub(super) const AMBER: Rgba = Rgba::hex(0xe4c296);
+pub(super) const BASE: Rgba = Rgba::hex(0x1c1b20);
+pub(super) const PANEL: Rgba = Rgba::hex(0x29282d);
+pub(super) const LINE: Rgba = Rgba::hex(0x46444d);
+pub(super) const DARK: Rgba = Rgba::hex(0x18171c);
+pub(super) const ALERT: Rgba = Rgba::hex(0x37292a);
 pub(super) const GRAD: [Rgba; 3] = [
-    Rgba::hex(0xffc573),
-    Rgba::hex(0xff9184),
-    Rgba::hex(0xff75b6),
+    Rgba::hex(0xe2c5ff),
+    Rgba::hex(0xc59af5),
+    Rgba::hex(0xb985f2),
 ];
 pub(crate) const LIST_TOP: f32 = 176.;
 pub(crate) const LIST_BOTTOM: f32 = 760.;

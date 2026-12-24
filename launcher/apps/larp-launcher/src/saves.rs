@@ -244,6 +244,7 @@ fn discover_save_sources_in(
     if let Some(local) = local {
         for sub in [
             "larp",
+            "Larp-Purple",
             "larp-more-better",
             "LarpMoreBetter",
             "larp-epoch3-frontier",
@@ -307,13 +308,15 @@ pub fn copy_to_root(old: &Path, new: &Path, id: &str) -> Result<()> {
     if canonical_identity(old)? == canonical_identity(new)? {
         return Ok(());
     }
+    if src.try_exists()? {
+        ensure_apart(&src.canonicalize()?, &dst)?;
+    }
     let parent = dst.parent().context("Missing title folder")?;
     fs::create_dir_all(parent)?;
     let staging = tempfile::tempdir_in(parent)?;
     if !src.try_exists()? {
         return Ok(());
     }
-    ensure_apart(&src.canonicalize()?, &dst)?;
     ensure!(!dst.try_exists()?, "Destination has saves. Choose an unused folder or import first.");
     let (mut files, mut skipped, mut bytes) = (0, 0, 0);
     copy_tree_no_links(&src, staging.path(), false, &mut files, &mut skipped, &mut bytes)?;
@@ -343,7 +346,11 @@ fn copy_tree_no_links(
         if ft.is_symlink() {
             continue;
         }
+        no_link(&sp)?;
         let dp = dst.join(&name);
+        if dp.try_exists()? {
+            no_link(&dp)?;
+        }
         if ft.is_dir() {
             copy_tree_no_links(&sp, &dp, merge, copied, skipped, bytes)?;
         } else if ft.is_file() {
@@ -841,6 +848,25 @@ mod tests {
         let root = dir.join(name);
         fs::create_dir_all(&root)?;
         Ok(root)
+    }
+
+    #[test]
+    fn changing_save_location_keeps_the_original_and_refuses_conflicts() -> Result<()> {
+        let d = tempfile::tempdir()?;
+        let old = fresh_root(d.path(), "old")?;
+        let new = fresh_root(d.path(), "new")?;
+        let rel = import_destination(TID)?;
+        seed(&old.join(&rel))?;
+        copy_to_root(&old, &new, TID)?;
+        assert_eq!(files(&old.join(&rel))?, files(&new.join(&rel))?);
+        fs::write(new.join(&rel).join("progress"), b"newer")?;
+        assert!(copy_to_root(&old, &new, TID).is_err());
+        assert_eq!(fs::read(new.join(&rel).join("progress"))?, b"newer");
+        let pending = new.join(format!("data/{TID}/save-backups/.pending-interrupted"));
+        fs::create_dir_all(pending)?;
+        assert!(list_backups(&new, TID)?.is_empty());
+        assert!(persistent_folder(d.path()).is_err());
+        Ok(())
     }
 
     #[test]

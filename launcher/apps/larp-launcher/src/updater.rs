@@ -572,7 +572,7 @@ fn winhttp_get(
         }
         full_path.push(0);
 
-        let ua_str = format!("LMB-Launcher/{}\0", env!("CARGO_PKG_VERSION"));
+        let ua_str = format!("Larp-Purple/{}\0", env!("CARGO_PKG_VERSION"));
         let ua: Vec<u16> = ua_str.encode_utf16().collect();
         let h_session = p_open(
             ua.as_ptr(),
@@ -745,7 +745,9 @@ fn zip_asset_priority(lower_name: &str) -> u8 {
     if lower_name.contains("pdb") || lower_name.contains("symbols") {
         return 0;
     }
-    if lower_name.starts_with("larpmorebetter") || lower_name.starts_with("larp-more-better") {
+    if lower_name.starts_with("larp-purple-") {
+        4
+    } else if lower_name.starts_with("larpmorebetter") || lower_name.starts_with("larp-more-better") {
         3
     } else if lower_name.starts_with("lmb") {
         2

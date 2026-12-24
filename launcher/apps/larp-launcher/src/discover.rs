@@ -2026,7 +2026,7 @@ mod tests {
 
     #[test]
     fn v08_runtimes_verify_natively_and_future_series_are_refused() -> Result<()> {
-        for version in ["v0.8.0", "v0.8.1"] {
+        for version in ["v0.8.0", "v0.8.1", "v0.8.2"] {
             let d = tempfile::tempdir()?;
             fs::create_dir(d.path().join("bin"))?;
             let manifest = serde_json::json!({

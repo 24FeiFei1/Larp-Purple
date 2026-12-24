@@ -53,7 +53,7 @@ use mods_view::ModFilter;
 use rows::{Kind, ROWS, Section};
 
 const TABS: [&str; 9] = [
-    "Home",
+    "Library",
     "Graphics",
     "Display & HDR",
     "Controls",
@@ -95,9 +95,9 @@ const CONFIRM_CLEAN: u32 = 48;
 const DEVELOPER: u32 = 49;
 const DESKTOP: u32 = 53;
 const INCLUDE_SAVE: u32 = 54;
-const SAVE_LOCATION: u32 = 2201;
-const SAVE_OPEN: u32 = 2202;
-const PIPELINES_OPEN: u32 = 2203;
+const SAVE_LOCATION: u32 = 2401;
+const SAVE_OPEN: u32 = 2402;
+const PIPELINES_OPEN: u32 = 2403;
 const CACHE_PICK: u32 = 55;
 const CACHE_RESET: u32 = 56;
 const RAW_TOGGLE: u32 = 57;
@@ -2161,10 +2161,14 @@ impl AppState {
         ensure!(!dir.starts_with(cache) && !dir.starts_with(self.pipeline_folder()),
             "Select a folder outside the cache");
         saves::copy_to_root(&self.save_root(), &dir, &self.title_id())?;
-        self.save_now("Save location updated · original files kept", |c| {
+        let previous = self.cfg.clone();
+        if let Err(error) = self.save_now("Save location updated · original files kept", |c| {
             c.overrides.insert(saves::SAVE_ROOT.into(), raw);
             Ok(())
-        })?;
+        }) {
+            self.cfg = previous;
+            return Err(error);
+        }
         self.refresh_saves();
         Ok(())
     }
@@ -2444,7 +2448,7 @@ impl AppState {
         Ok(())
     }
     pub fn import_saves_from(&mut self, dir: PathBuf) -> Result<()> {
-        ensure!(self.writable(), "Read only");
+        self.require_settings_writer()?;
         let root = self.save_root();
         let tid = saves::import_title_id(&self.title_id(), &dir)?;
         self.start("Importing saves", move |_| {
@@ -2455,7 +2459,7 @@ impl AppState {
     }
     fn refresh_saves(&mut self) {
         let tid = self.title_id();
-        self.save_sources = saves::discover_save_sources(&self.save_root(), &tid, &[self.root.clone()]).unwrap_or_default();
+        self.save_sources = saves::discover_save_sources(&self.save_root(), &tid, &[]).unwrap_or_default();
         self.backups = saves::list_backups(&self.save_root(), &tid).unwrap_or_default();
     }
     pub(crate) fn refresh_mods(&mut self) {
@@ -3352,8 +3356,8 @@ impl AppState {
                 return Ok(Action::Open(dir));
             }
             SAVE_BACKUP => {
+                self.require_settings_writer()?;
                 let root = self.save_root();
-                ensure!(self.writable(), "Read only");
                 let tid = self.title_id();
                 self.start("Backing up saves", move |_| {
                     Ok(Job::Backup(saves::backup_saves(&root, &tid)?))
@@ -3370,8 +3374,8 @@ impl AppState {
                 self.import_saves_from(source)?;
             }
             BACKUP..900 => {
+                self.require_settings_writer()?;
                 let root = self.save_root();
-                ensure!(self.writable(), "Read only");
                 let dir = self
                     .backups
                     .get((id - BACKUP) as usize)

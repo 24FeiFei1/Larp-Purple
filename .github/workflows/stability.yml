@@ -19,6 +19,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  launcher:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      CARGO_PROFILE_TEST_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Settings and launcher library tests
+        working-directory: launcher
+        run: cargo test --locked -p larp-settings -p larp-launcher --lib
+      - name: Check the desktop launcher
+        working-directory: launcher
+        run: cargo check --locked -p larp-launcher --bin larp-launcher
   checks:
     runs-on: windows-2022
     timeout-minutes: 45
@@ -45,15 +60,12 @@ jobs:
       - name: Driver identity and CPU fence regressions
         run: |
           cargo test --locked -p larp-gpu --lib --features diagnostics -- legacy_windows_blobs_are_ignored_and_incomplete_identity_reuses_only_memory wake_requires_real_completion_before_reuse diagnostic_views_are_lazy_and_reset_between_lists
-      - name: Settings and launcher library tests
-        working-directory: launcher
-        run: cargo test --locked -p larp-settings -p larp-launcher --lib
       - name: Hardware coverage
         run: Write-Output 'D3D12 hardware tests and gameplay require a separate physical test host.'
 
   windows-build:
     if: github.event_name == 'workflow_dispatch' && inputs.build
-    needs: checks
+    needs: [checks, launcher]
     runs-on: windows-2022
     timeout-minutes: 90
     steps:
