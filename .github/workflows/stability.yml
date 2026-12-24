@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: stability-${{ github.ref }}
+  group: stability-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -36,6 +36,13 @@ jobs:
       - name: Settings and launcher library tests
         working-directory: launcher
         run: cargo test --locked -p larp-settings -p larp-launcher --lib
+      - name: Verify Microsoft and NVIDIA downloads
+        working-directory: launcher
+        run: cargo test --locked -p larp-launcher --lib publisher_runtime_downloads -- --ignored
+      - name: Exercise the public Purple updater
+        if: success() || failure()
+        working-directory: launcher
+        run: cargo test --locked -p larp-launcher --lib public_purple_update -- --ignored
       - name: Check the desktop launcher
         if: success() || failure()
         working-directory: launcher

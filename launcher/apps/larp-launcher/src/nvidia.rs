@@ -188,7 +188,7 @@ pub fn check(
     Ok(())
 }
 
-fn verify(p: &Path, nvidia: bool) -> Result<()> {
+pub(crate) fn verify(p: &Path, nvidia: bool) -> Result<()> {
     use std::io::{Seek, SeekFrom};
     let mut f = fs::File::open(p)?;
     let mut header = [0u8; 64];

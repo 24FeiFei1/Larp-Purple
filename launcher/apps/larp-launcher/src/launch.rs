@@ -1236,6 +1236,10 @@ pub fn play_with_options(
             }
         }
     }
+    if use_v07 && root.join("Setup.cmd").is_file() {
+        runtime_files::ensure_direct3d(root, &updater::WinHttpClient)
+            .context("Direct3D setup failed. Check your connection or run Setup.cmd")?;
+    }
     let _slot = claim_cache_slot(root, slot)?;
     if !use_v07 && r.legacy {
         seed_settings(root, &title_id, &r.version, &game, &vars, screen.as_deref())?;

@@ -1486,6 +1486,9 @@ fn is_protected_user_path(rel: &Path) -> bool {
     {
         let child = second.as_os_str().to_string_lossy().to_ascii_lowercase();
         if child == "dlssnr"
+            || child == "streamline"
+            || child == "dlss"
+            || child == "d3d12"
             || child == "mfg"
             || child.starts_with("xinput1_4.dll")
             || child.starts_with("vise")
@@ -2428,6 +2431,34 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "Reads the current public Purple release and downloads the signed-off ZIP"]
+    fn public_purple_update_installs_and_keeps_progress() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path();
+        fs::create_dir_all(root.join("bin/streamline"))?;
+        fs::create_dir_all(root.join("data/1234ABCD/saves"))?;
+        let save = root.join("data/1234ABCD/saves/slot.sav");
+        let sdk = root.join("bin/streamline/sl.common.dll");
+        fs::write(&save, b"progress")?;
+        fs::write(&sdk, b"installed")?;
+        fs::write(root.join("lmb.toml"), b"# keep")?;
+        let http = WinHttpClient;
+        let check = check_for_updates("v0.7.0", DEFAULT_RELEASE_API, Some(DEFAULT_FALLBACK_RELEASE_API), &http)?;
+        let UpdateStatus::UpdateAvailable(info) = check else {
+            bail!("No stable Purple update found");
+        };
+        let asset = info.asset_name.as_deref().context("Missing Purple package")?;
+        ensure!(asset.starts_with("Larp-Purple-") && asset.ends_with("-standalone.zip"));
+        download_and_apply_update(root, &info, &http, None)?;
+        assert!(root.join("bin/larp.exe").is_file());
+        assert!(root.join("larp-launcher.exe").is_file());
+        assert_eq!(fs::read(save)?, b"progress");
+        assert_eq!(fs::read(sdk)?, b"installed");
+        assert_eq!(fs::read(root.join("lmb.toml"))?, b"# keep");
+        Ok(())
+    }
+
+    #[test]
     fn default_endpoints_stay_on_purple_releases() {
         assert_eq!(
             DEFAULT_RELEASE_API,
@@ -3136,6 +3167,8 @@ mod tests {
             "mods/custom.dll",
             "bin/dlssnr/nvngx_dlss.dll",
             "bin/dlssnr/preset.bin",
+            "bin/streamline/sl.common.dll",
+            "bin/D3D12/D3D12Core.dll",
             "bin/xinput1_4.dll",
             "bin/xinput1_4.dll.off",
             "bin/vise_core.dll",

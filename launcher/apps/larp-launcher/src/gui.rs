@@ -95,6 +95,7 @@ const CONFIRM_CLEAN: u32 = 48;
 const DEVELOPER: u32 = 49;
 const DESKTOP: u32 = 53;
 const INCLUDE_SAVE: u32 = 54;
+const STREAMLINE_DOWNLOAD: u32 = 2404;
 const SAVE_LOCATION: u32 = 2401;
 const SAVE_OPEN: u32 = 2402;
 const PIPELINES_OPEN: u32 = 2403;
@@ -287,6 +288,7 @@ enum InputMode {
 }
 #[derive(Debug)]
 enum Job {
+    StreamlineInstalled,
     Cleaned(u64),
     Steam,
     Report(PathBuf),
@@ -1816,6 +1818,11 @@ impl AppState {
             other => other?,
         };
         match job {
+            Job::StreamlineInstalled => {
+                self.recheck();
+                self.start_health();
+                self.toast("Streamline 2.14.16 installed · bin/streamline".into(), None);
+            }
             Job::Cleaned(bytes) => self.toast(
                 format!(
                     "Freed {} from old v0.5 shader cache",
@@ -3354,6 +3361,14 @@ impl AppState {
                 self.start("Clearing shader cache", move |_| {
                     launch::ensure_idle(&root)?;
                     Ok(Job::Cache(frontier::clear_cache(&dir)?))
+                })?;
+            }
+            STREAMLINE_DOWNLOAD => {
+                self.require_settings_writer()?;
+                let http = self.http.clone();
+                self.start_update("Installing NVIDIA Streamline", move |progress| {
+                    core::runtime_files::install_streamline(&root, &*http, progress)?;
+                    Ok(Job::StreamlineInstalled)
                 })?;
             }
             SAVE_LOCATION if self.writable() => return Ok(Action::PickSaveRoot),

@@ -367,6 +367,7 @@ pub mod preset_library;
 pub mod report;
 pub mod saves;
 pub mod steam_shortcut;
+pub mod runtime_files;
 pub mod updater;
 
 mod nvidia;

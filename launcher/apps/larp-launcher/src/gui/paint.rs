@@ -1846,6 +1846,18 @@ impl AppState {
             );
         }
         let mut report_y = row2 + 52.;
+        let installed = core::runtime_files::streamline_installed(&self.root);
+        let stream_y = if self.steam.len() > 1 {
+            report_y += 50.;
+            row2 + 52.
+        } else {
+            row2
+        };
+        self.button(
+            p, STREAMLINE_DOWNLOAD, Rect::new(x + 48., stream_y, 382., 44.),
+            if installed { "Reinstall Streamline · 276 MB" } else { "Download Streamline · 276 MB" },
+            false,
+        );
         if self.mfg_controls_visible() {
             self.mfg_controls(p, x + 48., report_y);
             report_y += 53.;
