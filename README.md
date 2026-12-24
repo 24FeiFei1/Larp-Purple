@@ -31,7 +31,7 @@ Open `larp-launcher.exe`, select the folder with your game’s executable or `Mi
 
 Extract the standalone ZIP outside Temp. Select the game first, then open **Tools → Save manager**. **Choose save location** copies the current title to <code>folder/data/title-ID/saves</code>. The original stays in place. If the destination already contains saves, choose another folder or use **Import from folder**. Keep lmb.toml when upgrading an existing installation. After a clean install, select your previous storage folder before playing.
 
-**Tools → Shaders & pipelines** displays the active paths. The default cache lives under %LOCALAPPDATA%\\Larp-Purple. Use **Open pipelines** to inspect the pipeline catalog. Clearing the shader cache requires recompilation.
+**Tools → Shaders & pipelines** displays the active paths. The default cache lives under %LOCALAPPDATA%\\Larp-Purple. Use **Choose pipeline folder** to set a separate location and **Open pipelines** to inspect it. Reset to default follows the game settings or the shader cache again. The old pipeline files stay in place. Clearing the shader cache requires recompilation.
 
 ## Architecture
 

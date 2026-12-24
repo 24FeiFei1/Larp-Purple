@@ -275,7 +275,8 @@ legally obtained title directory. Source and build instructions: $sourceUrl
 
 Tools > Save manager shows the active folder. Choose save location copies
 the current title into an unused folder and leaves the original intact.
-Tools > Shaders & pipelines shows the active paths and opens them in Explorer.
+Tools > Shaders & pipelines shows both paths. Choose pipeline folder sets a
+separate location without deleting the old cache.
 
 No base distribution is needed. Back up saves and settings before
 upgrading. See LICENSE, CREDITS.md, and notices/.

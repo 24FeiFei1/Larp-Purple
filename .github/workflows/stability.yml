@@ -46,7 +46,7 @@ jobs:
       - name: Check the desktop launcher
         if: success() || failure()
         working-directory: launcher
-        run: cargo test --locked -p larp-launcher --bin larp-launcher -- purple_save_location new_cache_epoch_never_moves_a_custom_cache_folder
+        run: cargo test --locked -p larp-launcher --bin larp-launcher -- purple_save_location purple_pipeline_picker new_cache_epoch_never_moves_a_custom_cache_folder startup_update_check gui_update_apply gui_update_rollback
   checks:
     runs-on: windows-2022
     timeout-minutes: 45

@@ -840,6 +840,13 @@ fn handle(a: &mut AppState, hwnd: HWND, effect: Result<Action>) -> Option<Action
                     a.choose_cache_dir(dir)?;
                 }
             }
+            Action::PickPipelines => {
+                if let Some(dir) = folder(hwnd, w!("Select a permanent pipeline cache folder"))
+                    .context("Could not open folder picker")?
+                {
+                    a.choose_pipeline_dir(dir)?;
+                }
+            }
             Action::PickSaveRoot => {
                 if let Some(dir) = folder(hwnd, w!("Choose save storage · existing saves will be copied"))
                     .context("Could not open folder picker")?

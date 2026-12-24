@@ -95,6 +95,8 @@ const CONFIRM_CLEAN: u32 = 48;
 const DEVELOPER: u32 = 49;
 const DESKTOP: u32 = 53;
 const INCLUDE_SAVE: u32 = 54;
+const PIPELINES_PICK: u32 = 2405;
+const PIPELINES_RESET: u32 = 2406;
 const STREAMLINE_DOWNLOAD: u32 = 2404;
 const SAVE_LOCATION: u32 = 2401;
 const SAVE_OPEN: u32 = 2402;
@@ -243,6 +245,7 @@ pub enum Action {
     None,
     Play,
     Pick,
+    PickPipelines,
     PickSaveRoot,
     PickCache,
     PickSave,
@@ -1944,7 +1947,8 @@ impl AppState {
             Job::CacheMoved { dst, bytes } => {
                 let raw = dst.to_string_lossy().into_owned();
                 let _ = self.save_now("Portable shader cache enabled", |c| {
-                    c.meta.cache_dir = raw;
+                    c.overrides.remove("LARP_CACHE_DIR");
+            c.meta.cache_dir = raw;
                     Ok(())
                 });
                 self.refresh_cache_size();
@@ -2158,6 +2162,20 @@ impl AppState {
         frontier::pipeline_folder(&self.root, &self.cfg, &self.cache_dir(), &self.title_id())
     }
 
+    pub fn choose_pipeline_dir(&mut self, dir: PathBuf) -> Result<()> {
+        self.require_settings_writer()?;
+        self.sync_external_if_clean();
+        saves::persistent_folder(&dir)?;
+        let raw = dir.to_str().context("Path encoding")?.to_owned();
+        ensure!(dir.is_dir() && !raw.contains(['"', '\r', '\n']), "Choose an existing folder");
+        saves::separate_storage(&self.save_root().join("data"), &dir)?;
+        tempfile::NamedTempFile::new_in(&dir).context("Pipeline folder is not writable")?;
+        self.save_now("Pipeline folder saved · existing files kept", |c| {
+            c.overrides.insert(frontier::PIPELINE_DIR.into(), raw);
+            Ok(())
+        })
+    }
+
     pub fn choose_save_root(&mut self, dir: PathBuf) -> Result<()> {
         self.require_settings_writer()?;
         self.sync_external_if_clean();
@@ -2167,9 +2185,8 @@ impl AppState {
         let cache = self.cache_dir();
         let data = dir.join("data");
         let pipes = self.pipeline_folder();
-        ensure!(!data.starts_with(&cache) && !cache.starts_with(&data)
-            && !data.starts_with(&pipes) && !pipes.starts_with(&data),
-            "Select a folder outside the cache");
+        saves::separate_storage(&data, &cache)?;
+        saves::separate_storage(&data, &pipes)?;
         let id = self.title_id();
         ensure!(id != discover::UNSET_TITLE_ID, "Select your game folder first");
         saves::copy_to_root(&self.save_root(), &dir, &id)?;
@@ -2188,8 +2205,7 @@ impl AppState {
     pub fn choose_cache_dir(&mut self, dir: PathBuf) -> Result<()> {
         saves::persistent_folder(&dir)?;
         let data = self.save_root().join("data");
-        ensure!(!data.starts_with(&dir) && !dir.starts_with(data),
-            "Choose a cache outside save storage");
+        saves::separate_storage(&data, &dir)?;
         let raw = dir.to_str().context("Path encoding")?.trim().to_owned();
         ensure!(
             !raw.contains(['"', '\'', '\r', '\n', '\0']),
@@ -2201,6 +2217,7 @@ impl AppState {
             "Select an existing folder"
         );
         self.save_now("Shader cache folder saved", |c| {
+            c.overrides.remove("LARP_CACHE_DIR");
             c.meta.cache_dir = raw;
             Ok(())
         })?;
@@ -2223,7 +2240,8 @@ impl AppState {
             let raw = dst.to_string_lossy().into_owned();
             if self.cfg.meta.cache_dir.trim() != raw {
                 self.save_now("Portable shader cache enabled", |c| {
-                    c.meta.cache_dir = raw;
+                    c.overrides.remove("LARP_CACHE_DIR");
+            c.meta.cache_dir = raw;
                     Ok(())
                 })?;
             }
@@ -2243,7 +2261,8 @@ impl AppState {
             fs::create_dir_all(&dst)?;
             let raw = dst.to_string_lossy().into_owned();
             self.save_now("Portable shader cache enabled", |c| {
-                c.meta.cache_dir = raw;
+                c.overrides.remove("LARP_CACHE_DIR");
+            c.meta.cache_dir = raw;
                 Ok(())
             })?;
             self.refresh_cache_size();
@@ -3337,10 +3356,18 @@ impl AppState {
                 self.export_preset_file(root.join(file))?;
             }
             ALLOW_CUSTOM_EXE => self.toggle_allow_custom_binary()?,
+            PIPELINES_PICK if self.writable() => return Ok(Action::PickPipelines),
+            PIPELINES_RESET if self.writable() => {
+                self.save_now("Using the default pipeline location", |c| {
+                    c.overrides.remove(frontier::PIPELINE_DIR);
+                    Ok(())
+                })?;
+            }
             CACHE_PICK if self.writable() => return Ok(Action::PickCache),
             CACHE_PORTABLE if self.writable() => self.use_portable_cache()?,
             CACHE_RESET if self.writable() => {
                 self.save_now("Shader cache reset to default", |c| {
+                    c.overrides.remove("LARP_CACHE_DIR");
                     c.meta.cache_dir.clear();
                     Ok(())
                 })?;
@@ -3357,7 +3384,7 @@ impl AppState {
                 self.carry_settled()?;
                 let dir = self.cache_dir();
                 let data = self.save_root().join("data");
-                ensure!(!data.starts_with(&dir) && !dir.starts_with(data), "Cache overlaps save storage");
+                saves::separate_storage(&data, &dir)?;
                 self.start("Clearing shader cache", move |_| {
                     launch::ensure_idle(&root)?;
                     Ok(Job::Cache(frontier::clear_cache(&dir)?))

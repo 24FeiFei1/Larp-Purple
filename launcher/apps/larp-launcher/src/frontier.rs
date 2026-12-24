@@ -1124,8 +1124,10 @@ pub fn resolved_cache_dir(root: &Path, cfg: &LmbConfig, local_app_data: Option<&
     managed_cache_dir(root, cfg, local_app_data)
 }
 
+pub const PIPELINE_DIR: &str = "LARP_PIPELINE_CACHE_DIR";
+
 pub fn pipeline_folder(root: &Path, cfg: &LmbConfig, cache: &Path, title: &str) -> PathBuf {
-    if let Some(dir) = cfg.overrides.get("LARP_PIPELINE_CACHE_DIR").filter(|v| !v.trim().is_empty()) {
+    if let Some(dir) = cfg.overrides.get(PIPELINE_DIR).filter(|v| !v.trim().is_empty()) {
         return PathBuf::from(dir.trim().trim_matches('"'));
     }
     let data = cfg.overrides.get("LARP_DATA_DIR").filter(|v| !v.is_empty())
@@ -1973,6 +1975,9 @@ pub fn v07_env(root: &Path, cfg: &LmbConfig, host: &Host) -> Result<(Map<String>
         } else {
             out.insert(key, value.clone());
         }
+    }
+    if !cfg.meta.cache_dir.trim().is_empty() {
+        out.insert("LARP_CACHE_DIR".into(), cfg.meta.cache_dir.trim().into());
     }
     if !cfg.overrides.contains_key("LARP_ASYNC_GAMESAVE") {
         out.insert("LARP_ASYNC_GAMESAVE".into(), "0".into());

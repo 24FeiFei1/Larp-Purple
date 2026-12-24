@@ -112,5 +112,5 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $draft = gh release view v0.8.2 --json isDraft,targetCommitish | ConvertFrom-Json
           if (!$draft.isDraft -or $draft.targetCommitish -ne $env:GITHUB_SHA) { throw 'Expected a draft for this commit' }
-          gh release upload v0.8.2 (Get-ChildItem dist/*.zip).FullName dist/SHA256SUMS.txt
+          gh release upload v0.8.2 --clobber (Get-ChildItem dist/*.zip).FullName dist/SHA256SUMS.txt
           if ($LASTEXITCODE) { throw 'Could not attach release files' }

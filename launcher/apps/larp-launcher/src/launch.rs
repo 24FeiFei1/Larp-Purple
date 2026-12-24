@@ -1232,7 +1232,12 @@ pub fn play_with_options(
         tempfile::NamedTempFile::new_in(&folder).context("Save folder is not writable")?;
         for key in ["LARP_CACHE_DIR", "LARP_PIPELINE_CACHE_DIR"] {
             if let Some(path) = vars.get(key) {
-                saves::persistent_folder(Path::new(path))?;
+                let dir = Path::new(path);
+                saves::persistent_folder(dir)?;
+                saves::separate_storage(&save_root.join("data"), dir)?;
+                fs::create_dir_all(dir)?;
+                tempfile::NamedTempFile::new_in(dir)
+                    .with_context(|| format!("Cache folder is not writable: {}", dir.display()))?;
             }
         }
     }

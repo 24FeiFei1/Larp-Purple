@@ -1876,9 +1876,26 @@ impl AppState {
     }
     fn shader(&mut self, p: &mut Painter, x: f32, y: f32) {
         self.back(p, x, y, "Shaders & pipelines");
-        let path = format!("Pipelines · {}", self.pipeline_folder().display());
-        let line = fit(p, &path, 1160., 16.);
-        label(p, &line, x + 48., y + 568., 16., WHITE);
+        let pipes = self.pipeline_folder();
+        let panel = Rect::new(x + 48., y + 542., 1184., 84.);
+        boxy(p, panel, PANEL.with_alpha(235));
+        let mode = if self.cfg.overrides.contains_key(frontier::PIPELINE_DIR) {
+            "Pipelines · custom folder"
+        } else if pipes == self.cache_dir().join("pipelines") {
+            "Pipelines · follows shader cache"
+        } else {
+            "Pipelines · game settings"
+        };
+        label(p, mode, panel.x + 20., panel.y + 30., 15., SUB);
+        let line = fit(p, &pipes.display().to_string(), panel.w - 40., 18.);
+        label(p, &line, panel.x + 20., panel.y + 62., 18., WHITE);
+        for (i, (id, text)) in [
+            (PIPELINES_PICK, "Choose pipeline folder…"),
+            (PIPELINES_OPEN, "Open pipelines"),
+            (PIPELINES_RESET, "Reset to default"),
+        ].into_iter().enumerate() {
+            self.button(p, id, Rect::new(x + 48. + i as f32 * 298., y + 640., 286., 46.), text, false);
+        }
         let dir = self.cache_dir();
         let r = Rect::new(x + 48., y + 170., 1184., 92.);
         boxy(p, r, PANEL.with_alpha(235));
@@ -1903,7 +1920,7 @@ impl AppState {
         let t = fit(p, &dir.display().to_string(), r.w - 40., 18.);
         label(p, &t, r.x + 20., r.y + 66., 18., WHITE);
         let row_a = [
-            (CACHE_PICK, "Choose folder…", false),
+            (CACHE_PICK, "Choose shader folder…", false),
             (
                 CACHE_PORTABLE,
                 if portable {
@@ -1924,7 +1941,7 @@ impl AppState {
                 *active,
             );
         }
-        let row_b = [(CACHE_OPEN, "Open cache"), (CACHE_CLEAR, "Clear cache"), (PIPELINES_OPEN, "Open pipelines")];
+        let row_b = [(CACHE_OPEN, "Open cache"), (CACHE_CLEAR, "Clear cache")];
         for (i, (id, text)) in row_b.iter().enumerate() {
             self.button(
                 p,

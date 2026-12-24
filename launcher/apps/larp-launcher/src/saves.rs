@@ -291,10 +291,25 @@ pub fn active_root(root: &Path, overrides: &Map<String>) -> PathBuf {
         .map(PathBuf::from).unwrap_or_else(|| root.to_owned())
 }
 
-pub fn persistent_folder(path: &Path) -> Result<()> {
+fn resolved_folder(path: &Path) -> Result<PathBuf> {
     ensure!(path.is_absolute(), "Choose an absolute folder");
-    let existing = path.ancestors().find(|p| p.exists()).context("Drive unavailable")?;
-    let resolved = existing.canonicalize()?;
+    let base = path.ancestors().find(|p| p.exists()).context("Drive unavailable")?;
+    let suffix = path.strip_prefix(base)?;
+    ensure!(!suffix.components().any(|part| part == std::path::Component::ParentDir),
+        "Choose a folder without parent traversal");
+    Ok(base.canonicalize()?.join(suffix))
+}
+
+pub fn separate_storage(data: &Path, cache: &Path) -> Result<()> {
+    let data = resolved_folder(data)?;
+    let cache = resolved_folder(cache)?;
+    ensure!(!data.starts_with(&cache) && !cache.starts_with(&data),
+        "Keep saves and cache folders separate");
+    Ok(())
+}
+
+pub fn persistent_folder(path: &Path) -> Result<()> {
+    let resolved = resolved_folder(path)?;
     if let Ok(temp) = std::env::temp_dir().canonicalize() {
         ensure!(!resolved.starts_with(temp), "Choose a permanent folder outside Temp");
     }

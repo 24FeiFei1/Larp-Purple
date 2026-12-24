@@ -18,6 +18,32 @@ fn app(dir: &Path) -> Result<AppState> {
 }
 
 #[test]
+fn purple_pipeline_picker_persists_opens_and_resets_independently() -> Result<()> {
+    let d = tempfile::tempdir_in(std::env::current_dir()?)?;
+    let mut a = app(d.path())?;
+    let initial = a.pipeline_folder();
+    let destination = d.path().join("Custom pipelines");
+    fs::create_dir(&destination)?;
+    a.goto(Page::Shader);
+    frame(&mut a)?;
+    assert!(matches!(click(&mut a, PIPELINES_PICK)?, Action::PickPipelines));
+    assert!(a.choose_pipeline_dir(a.root.join("data")).is_err());
+    assert!(a.choose_pipeline_dir(std::env::temp_dir()).is_err());
+    a.choose_pipeline_dir(destination.clone())?;
+    let cfg = saved(&a)?;
+    let (env, _) = frontier::v07_env(&a.root, &cfg, &frontier::Host::default())?;
+    assert_eq!(Path::new(&env[frontier::PIPELINE_DIR]), destination);
+    assert_eq!(a.pipeline_folder(), destination);
+    frame(&mut a)?;
+    assert!(matches!(click(&mut a, PIPELINES_OPEN)?, Action::Open(path) if path == destination));
+    frame(&mut a)?;
+    click(&mut a, PIPELINES_RESET)?;
+    assert_eq!(a.pipeline_folder(), initial);
+    assert!(!saved(&a)?.overrides.contains_key(frontier::PIPELINE_DIR));
+    Ok(())
+}
+
+#[test]
 fn purple_save_location_survives_reload_and_opens_the_selected_title() -> Result<()> {
     let d = tempfile::tempdir_in(std::env::current_dir()?)?;
     let mut a = app(d.path())?;
