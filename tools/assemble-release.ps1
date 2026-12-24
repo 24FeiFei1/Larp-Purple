@@ -66,6 +66,9 @@ try {
         cmd.exe /d /c 'Setup.cmd <nul'
         if (!(Test-Path bin/D3D12/D3D12Core.dll)) { throw 'Setup failed' }
     }
+    $engineVersion = & ./bin/larp.exe --version
+    if ($LASTEXITCODE -ne 0 -or $engineVersion -notmatch '0\.8\.2') { throw "Engine failed to start: $engineVersion" }
+    Write-Output $engineVersion
     foreach ($test in '--inventory','--self-test') {
         $process = Start-Process ./larp-launcher.exe -ArgumentList $test -RedirectStandardOutput result.txt -Wait -PassThru -WindowStyle Hidden
         $result = Get-Content result.txt -Raw

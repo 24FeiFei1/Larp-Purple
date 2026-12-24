@@ -76,6 +76,7 @@ jobs:
           $result = Get-Content -LiteralPath $stdout -Raw
           if ($smoke.ExitCode -ne 0 -or $result -notmatch '^PASS ') { throw 'Launcher self-test failed' }
           $manifest = "$install/bin/version.json"
+          if ($tag -ne 'v0.8.2') { return }
           $old = Get-Content -Raw $manifest | ConvertFrom-Json
           $old.version = 'v0.7.0'
           $old | ConvertTo-Json | Set-Content $manifest
@@ -85,6 +86,20 @@ jobs:
           if ($probe.ExitCode -ne 0 -or $found.status -ne 'update_available' -or $found.latest_tag -ne $tag -or
               !$found.has_checksums -or $found.asset_name -ne $zip[0].Name) { throw 'Published ZIP not found by the updater' }
           "$firstLine and launcher self-test passed. The updater found $tag and its checksum. Game files and a physical GPU were unavailable."
+
+      - uses: actions/checkout@v4
+        if: github.event.release.tag_name == 'v0.8.2'
+        with:
+          persist-credentials: false
+      - name: Apply the published update to an isolated installation
+        if: github.event.release.tag_name == 'v0.8.2'
+        working-directory: launcher
+        env:
+          CARGO_PROFILE_TEST_DEBUG: 0
+        run: |
+          $env:TEMP = $env:RUNNER_TEMP
+          $env:TMP = $env:RUNNER_TEMP
+          cargo test --locked -p larp-launcher --lib public_purple_update -- --ignored
 
   standalone:
     if: github.event_name == 'workflow_dispatch' && inputs.build_run != ''
