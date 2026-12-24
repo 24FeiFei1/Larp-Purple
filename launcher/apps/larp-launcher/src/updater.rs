@@ -18,7 +18,7 @@ pub const DEFAULT_RELEASE_API: &str =
     "https://api.github.com/repos/24FeiFei1/Larp-Purple/releases";
 /// Automatic fallback GTA HUB Gitea Releases API endpoint.
 pub const DEFAULT_FALLBACK_RELEASE_API: &str =
-    "https://api.github.com/repos/24FeiFei1/Larp-Purple/releases";
+    "https://api.github.com/repos/24FeiFei1/Larp-Purple/releases/latest";
 /// Default web releases page used for Release Notes fallback.
 pub const DEFAULT_RELEASES_PAGE: &str =
     "https://github.com/24FeiFei1/Larp-Purple/releases";
@@ -2428,14 +2428,14 @@ mod tests {
     }
 
     #[test]
-    fn default_endpoints_target_github_primary_and_gtahub_fallback() {
+    fn default_endpoints_stay_on_purple_releases() {
         assert_eq!(
             DEFAULT_RELEASE_API,
             "https://api.github.com/repos/24FeiFei1/Larp-Purple/releases"
         );
         assert_eq!(
             DEFAULT_FALLBACK_RELEASE_API,
-            "https://api.github.com/repos/24FeiFei1/Larp-Purple/releases"
+            "https://api.github.com/repos/24FeiFei1/Larp-Purple/releases/latest"
         );
     }
 
@@ -2695,7 +2695,7 @@ mod tests {
                     Err("HTTP 403 from api.github.com".into()),
                 ),
                 (
-                    DEFAULT_FALLBACK_RELEASE_API.into(),
+                    "https://git.gtahub.st/api/v1/repos/example/releases".into(),
                     Ok(gtahub_json.into_bytes()),
                 ),
                 (
@@ -2711,7 +2711,7 @@ mod tests {
         let status = check_for_updates(
             "v0.7.0",
             DEFAULT_RELEASE_API,
-            Some(DEFAULT_FALLBACK_RELEASE_API),
+            Some("https://git.gtahub.st/api/v1/repos/example/releases"),
             &client,
         )?;
         let UpdateStatus::UpdateAvailable(info) = status else {

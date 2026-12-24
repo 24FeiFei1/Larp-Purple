@@ -4014,6 +4014,7 @@ fn v07_env_exports_bootstrap_paths_beer_rr_guards_and_explicit_overrides_only() 
     assert_eq!(
         vars.keys().map(String::as_str).collect::<Vec<_>>(),
         [
+            "LARP_ASYNC_GAMESAVE",
             "LARP_CACHE_DIR",
             "LARP_DATA_DIR",
             "LARP_RR_RAW",
@@ -4024,14 +4025,14 @@ fn v07_env_exports_bootstrap_paths_beer_rr_guards_and_explicit_overrides_only() 
     let (vars, _) = v07_env(root, &cfg, &host)?;
     assert_eq!(
         vars.keys().map(String::as_str).collect::<Vec<_>>(),
-        ["LARP_CACHE_DIR", "LARP_DATA_DIR"]
+        ["LARP_ASYNC_GAMESAVE", "LARP_CACHE_DIR", "LARP_DATA_DIR"]
     );
     cfg.overrides.insert("LARP_HDR".into(), "1".into());
     cfg.overrides.insert("LARP_CACHE_DIR".into(), "".into());
     let (vars, _) = v07_env(root, &cfg, &host)?;
     assert_eq!(
         vars.keys().map(String::as_str).collect::<Vec<_>>(),
-        ["LARP_DATA_DIR", "LARP_HDR"]
+        ["LARP_ASYNC_GAMESAVE", "LARP_DATA_DIR", "LARP_HDR"]
     );
     assert_eq!(vars["LARP_HDR"], "1");
     Ok(())

@@ -25,6 +25,12 @@ En yeni Windows ZIP dosyasını [GitHub Releases](https://github.com/24FeiFei1/L
 
 `larp-launcher.exe` dosyasını açın, oyunun .exe dosyasını veya `MicrosoftGame.config` dosyasını içeren klasörü seçin ve **Play** düğmesine basın. [Sistem gereksinimleri ve bilinen sorunlar](COMPATIBILITY.md) · [Kurulum ve geri alma kılavuzu](docs/releases.md).
 
+## 0.8.2 kayıt ve pipeline konumları
+
+ZIP dosyasını Temp dışında kalıcı bir klasöre çıkarın. Oyunu seçip **Tools → Save manager → Choose save location** düğmesine basın. Kayıtlar seçtiğiniz klasörde <code>data/oyun-kimliği/saves</code> altına kopyalanır. Eski kopya yerinde kalır. Hedefte kayıt varsa farklı bir klasör seçin veya **Import from folder** ile içe aktarın. Güncellemede lmb.toml dosyasını koruyun. Temiz kurulumda oyunu başlatmadan önce eski kayıt konumunu yeniden seçin.
+
+**Tools → Shaders & pipelines** ekranında geçerli yolları görebilir ve **Open pipelines** ile klasörü açabilirsiniz. Önbellek varsayılan olarak %LOCALAPPDATA%\\Larp-Purple altında tutulur. Önbelleği silerseniz shader’lar yeniden derlenir.
+
 ## Mimari
 
 ![Çalışma zamanı mimarisi](docs/assets/architecture.svg)
