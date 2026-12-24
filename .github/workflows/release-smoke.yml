@@ -2,6 +2,11 @@ name: Windows clean install
 
 on:
   workflow_dispatch:
+    inputs:
+      build_run:
+        description: Windows build run to package for the 0.8.2 draft
+        type: string
+        required: false
   release:
     types: [published]
 
@@ -10,7 +15,7 @@ permissions:
 
 jobs:
   clean-install:
-    if: github.event_name != 'release' || !github.event.release.prerelease
+    if: "!inputs.build_run && (github.event_name != 'release' || !github.event.release.prerelease)"
     runs-on: windows-2022
     timeout-minutes: 10
     defaults:
@@ -71,3 +76,32 @@ jobs:
           $result = Get-Content -LiteralPath $stdout -Raw
           if ($smoke.ExitCode -ne 0 -or $result -notmatch '^PASS ') { throw 'Launcher self-test failed' }
           "$firstLine and launcher self-test passed. Game files and a physical GPU were unavailable."
+
+  standalone:
+    if: github.event_name == 'workflow_dispatch' && inputs.build_run != ''
+    runs-on: windows-2022
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify build provenance and assemble standalone ZIP
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN: ${{ inputs.build_run }}
+        run: ./tools/assemble-release.ps1
+      - name: Verify and upload to the unpublished draft
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $draft = gh release view v0.8.2 --json isDraft,targetCommitish | ConvertFrom-Json
+          if (!$draft.isDraft -or $draft.targetCommitish -ne $env:GITHUB_SHA) { throw 'Expected a draft for this commit' }
+          gh release upload v0.8.2 (Get-ChildItem dist/*.zip).FullName dist/SHA256SUMS.txt
+          if ($LASTEXITCODE) { throw 'Could not attach release files' }

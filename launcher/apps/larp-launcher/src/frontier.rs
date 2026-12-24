@@ -2482,6 +2482,24 @@ mod tests {
     }
 
     #[test]
+    fn pipeline_folder_follows_overrides_then_title_settings_then_cache() -> Result<()> {
+        let d = tempfile::tempdir()?;
+        let root = d.path();
+        let cache = root.join("shaders");
+        let mut cfg = LmbConfig::default();
+        let folder = |cfg: &LmbConfig| pipeline_folder(root, cfg, &cache, "1234ABCD");
+        assert_eq!(folder(&cfg), cache.join("pipelines"));
+        let data = root.join("data/1234ABCD");
+        std::fs::create_dir_all(&data)?;
+        let custom = root.join("my pipelines");
+        std::fs::write(data.join("settings.ini"), format!("pipeline_cache_dir = {}", custom.display()))?;
+        assert_eq!(folder(&cfg), custom);
+        cfg.overrides.insert("LARP_PIPELINE_CACHE_DIR".into(), data.display().to_string());
+        assert_eq!(folder(&cfg), data);
+        Ok(())
+    }
+
+    #[test]
     fn v07_env_keeps_game_data_beside_the_launcher_unless_overridden() -> Result<()> {
         let d = tempfile::tempdir()?;
         let root = d.path();

@@ -61,7 +61,7 @@ foreach ($item in Get-ChildItem -LiteralPath $notices.FullName -Recurse -Force |
         continue
     }
     if ($relative -ne 'cargo-dependencies.txt' -and
-        $relative -notmatch '^(cargo/[A-Za-z0-9_.+-]+|upstream(/[A-Za-z0-9_.+-]+)+)/(LICENSE([_-][A-Za-z0-9_.+-]+)?(\.(txt|md))?|COPYING|UNLICENSE|NOTICES\.txt|Inter-LICENSE\.txt|THIRD-PARTY\.txt)$') {
+        $relative -notmatch '^(cargo/[A-Za-z0-9_.+-]+|upstream(/[A-Za-z0-9_.+-]+)+)/((LICENSE|LICENCE|COPYING|UNLICENSE|NOTICE)([._-][A-Za-z0-9_.+-]+)?|NOTICES\.txt|Inter-LICENSE\.txt|THIRD-PARTY\.txt)$') {
         throw "Unexpected notices file: $relative"
     }
     if ($item.Length -lt 1 -or $item.Length -gt 4MB) {
@@ -78,8 +78,8 @@ $runtimeHashes = @{}
 $runtimeDependencies = [ordered]@{}
 $generated = [ordered]@{}
 if ($Mode -eq 'Standalone') {
-    if (!$ReviewedDependencies -or $Version -cnotmatch '^v0\.7\.(0|[1-9]\d*)(?:-purple\.(0|[1-9]\d*))?$') {
-        throw 'Standalone requires a reviewed DLL manifest and a launcher-compatible v0.7.x Purple version.'
+    if (!$ReviewedDependencies -or $Version -cnotmatch '^v0\.[78]\.(0|[1-9]\d*)(?:-purple\.(0|[1-9]\d*))?$') {
+        throw 'Standalone requires a reviewed DLL manifest and a launcher-compatible v0.7.x or v0.8.x Purple version.'
     }
     # Review the exact source and license of each file before adding it to the JSON manifest.
     # Only the entries named in the manifest are packaged.
@@ -142,8 +142,8 @@ if ($Mode -eq 'Standalone') {
     }
     $generated['bin/version.json'] = [ordered]@{
         version = $Version
-        compat_version = 'v0.7.0'
-        min_launcher = '0.7.0'
+        compat_version = $Version
+        min_launcher = if ($Version.StartsWith('v0.8.')) { '0.8.2' } else { '0.7.0' }
         config_schema = 1
         release_api = 'https://api.github.com/repos/24FeiFei1/Larp-Purple/releases/latest'
         release_url = "https://github.com/24FeiFei1/Larp-Purple/releases/tag/$Version"
@@ -261,7 +261,7 @@ Requires an x86-64-v3 CPU, a supported Direct3D 12 GPU and driver, and a
 legally obtained title directory. Source and build instructions: $sourceUrl
 
 1. Verify the ZIP against the published SHA256SUMS.txt.
-2. Extract to a fresh folder. Run Setup.cmd once to download and verify
+2. Extract to a permanent folder outside Temp. Run Setup.cmd once to download and verify
    Microsoft Direct3D 12 1.620.2 from NuGet. Then open larp-launcher.exe.
 3. Select the title directory. Start with the title's own upscaler and
    Frame Generation off. The first launch builds shaders during loading.
@@ -270,6 +270,10 @@ legally obtained title directory. Source and build instructions: $sourceUrl
    supported x64 Visual C++ Redistributable.
    https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170#latest-supported-redistributable-version
    Keep this folder in place to help the driver reuse its shader cache.
+
+Tools > Save manager shows the active folder. Choose save location copies
+the current title into an unused folder and leaves the original intact.
+Tools > Shaders & pipelines shows the active paths and opens them in Explorer.
 
 No base distribution is needed. Back up saves and settings before
 upgrading. See LICENSE, CREDITS.md, and notices/.
