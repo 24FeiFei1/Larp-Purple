@@ -18,6 +18,29 @@ fn app(dir: &Path) -> Result<AppState> {
 }
 
 #[test]
+fn purple_save_location_survives_reload_and_opens_the_selected_title() -> Result<()> {
+    let d = tempfile::tempdir_in(std::env::current_dir()?)?;
+    let mut a = app(d.path())?;
+    let old = a.save_folder();
+    fs::create_dir_all(&old)?;
+    fs::write(old.join("slot.sav"), b"progress")?;
+    let destination = d.path().join("Save Library");
+    fs::create_dir(&destination)?;
+    a.choose_save_root(destination.clone())?;
+    let cfg = saved(&a)?;
+    let (env, _) = frontier::v07_env(&a.root, &cfg, &frontier::Host::default())?;
+    assert_eq!(saves::active_root(&a.root, &env), destination);
+    assert_eq!(env["LARP_ASYNC_GAMESAVE"], "0");
+    assert_eq!(fs::read(a.save_folder().join("slot.sav"))?, b"progress");
+    assert!(old.join("slot.sav").is_file());
+    a.goto(Page::Saves);
+    frame(&mut a)?;
+    assert!(matches!(click(&mut a, SAVE_LOCATION)?, Action::PickSaveRoot));
+    assert!(matches!(click(&mut a, SAVE_OPEN)?, Action::Open(path) if path == a.save_folder()));
+    Ok(())
+}
+
+#[test]
 fn first_person_fov_row_is_marked_experimental() {
     assert_eq!(
         ROWS[key("first_person_fov")].title,
@@ -739,7 +762,8 @@ fn clearing_the_cache_never_brings_back_a_carried_legacy_catalog() -> Result<()>
 fn new_cache_epoch_never_moves_a_custom_cache_folder() -> Result<()> {
     let d = tempfile::tempdir()?;
     let mut a = app(d.path())?;
-    let custom = a.root.join("my shaders");
+    let workspace = tempfile::tempdir_in(std::env::current_dir()?)?;
+    let custom = workspace.path().join("my shaders");
     fs::create_dir_all(&custom)?;
     ship(&mut a, "v0.7.0", Some("v070-a"), Some(HASH_A));
     a.choose_cache_dir(custom.clone())?;

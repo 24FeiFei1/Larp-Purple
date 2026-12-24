@@ -33,7 +33,7 @@ jobs:
         run: cargo test --locked -p larp-settings -p larp-launcher --lib
       - name: Check the desktop launcher
         working-directory: launcher
-        run: cargo check --locked -p larp-launcher --bin larp-launcher
+        run: cargo test --locked -p larp-launcher --bin larp-launcher -- purple_save_location new_cache_epoch_never_moves_a_custom_cache_folder
   checks:
     runs-on: windows-2022
     timeout-minutes: 45

@@ -1682,7 +1682,11 @@ impl AppState {
             (
                 SAVES,
                 "Save manager",
-                "Import, back up and restore saves".into(),
+                if self.title_id() == discover::UNSET_TITLE_ID {
+                    "Select a game to manage saves".into()
+                } else {
+                    self.save_folder().display().to_string()
+                },
             ),
             (HISTORY, "Snapshots", "Restore earlier settings".into()),
             (
@@ -1919,7 +1923,7 @@ impl AppState {
             );
         }
         p.wrap(
-            "Portable mode moves your shader cache beside the launcher (cache-v07) so your install stays self-contained. Clearing the cache makes the next launch compile shaders again.",
+            "Portable mode keeps shaders beside the launcher. Clearing the cache makes the next launch compile shaders again.",
             x + 48.,
             y + 418.,
             1184.,
@@ -1951,7 +1955,11 @@ impl AppState {
     }
     fn saves(&mut self, p: &mut Painter, x: f32, y: f32) {
         self.back(p, x, y, "Save manager");
-        let path = format!("Active · {}", self.save_folder().display());
+        let path = if self.title_id() == discover::UNSET_TITLE_ID {
+            "Select your game folder before choosing a save location.".to_owned()
+        } else {
+            format!("Active · {}", self.save_folder().display())
+        };
         let line = fit(p, &path, 1160., 16.);
         label(p, &line, x + 48., y + 186., 16., PINK);
         let sources = self.save_sources.clone();

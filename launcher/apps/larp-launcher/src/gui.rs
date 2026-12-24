@@ -2158,9 +2158,14 @@ impl AppState {
         let raw = dir.to_str().context("Path encoding")?.to_owned();
         ensure!(dir.is_dir() && !raw.contains(['"', '\r', '\n']), "Choose an existing folder");
         let cache = self.cache_dir();
-        ensure!(!dir.starts_with(cache) && !dir.starts_with(self.pipeline_folder()),
+        let data = dir.join("data");
+        let pipes = self.pipeline_folder();
+        ensure!(!data.starts_with(&cache) && !cache.starts_with(&data)
+            && !data.starts_with(&pipes) && !pipes.starts_with(&data),
             "Select a folder outside the cache");
-        saves::copy_to_root(&self.save_root(), &dir, &self.title_id())?;
+        let id = self.title_id();
+        ensure!(id != discover::UNSET_TITLE_ID, "Select your game folder first");
+        saves::copy_to_root(&self.save_root(), &dir, &id)?;
         let previous = self.cfg.clone();
         if let Err(error) = self.save_now("Save location updated · original files kept", |c| {
             c.overrides.insert(saves::SAVE_ROOT.into(), raw);
@@ -2175,7 +2180,8 @@ impl AppState {
 
     pub fn choose_cache_dir(&mut self, dir: PathBuf) -> Result<()> {
         saves::persistent_folder(&dir)?;
-        ensure!(!self.save_folder().starts_with(&dir) && !dir.starts_with(self.save_folder()),
+        let data = self.save_root().join("data");
+        ensure!(!data.starts_with(&dir) && !dir.starts_with(data),
             "Choose a cache outside save storage");
         let raw = dir.to_str().context("Path encoding")?.trim().to_owned();
         ensure!(
@@ -3343,6 +3349,8 @@ impl AppState {
                 ensure!(self.writable(), "Read only");
                 self.carry_settled()?;
                 let dir = self.cache_dir();
+                let data = self.save_root().join("data");
+                ensure!(!data.starts_with(&dir) && !dir.starts_with(data), "Cache overlaps save storage");
                 self.start("Clearing shader cache", move |_| {
                     launch::ensure_idle(&root)?;
                     Ok(Job::Cache(frontier::clear_cache(&dir)?))
@@ -3350,7 +3358,12 @@ impl AppState {
             }
             SAVE_LOCATION if self.writable() => return Ok(Action::PickSaveRoot),
             SAVE_OPEN | PIPELINES_OPEN => {
-                let dir = if id == SAVE_OPEN { self.save_folder() } else { self.pipeline_folder() };
+                let dir = if id == SAVE_OPEN {
+                    ensure!(self.title_id() != discover::UNSET_TITLE_ID, "Select your game folder first");
+                    self.save_folder()
+                } else {
+                    self.pipeline_folder()
+                };
                 saves::persistent_folder(&dir)?;
                 fs::create_dir_all(&dir)?;
                 return Ok(Action::Open(dir));

@@ -1128,14 +1128,16 @@ pub fn pipeline_folder(root: &Path, cfg: &LmbConfig, cache: &Path, title: &str) 
     if let Some(dir) = cfg.overrides.get("LARP_PIPELINE_CACHE_DIR").filter(|v| !v.trim().is_empty()) {
         return PathBuf::from(dir.trim().trim_matches('"'));
     }
-    let settings = root.join(format!("data/{title}/settings.ini"));
+    let data = cfg.overrides.get("LARP_DATA_DIR").filter(|v| !v.is_empty())
+        .map(PathBuf::from).unwrap_or_else(|| root.join("data"));
+    let settings = data.join(format!("{title}/settings.ini"));
     if let Ok(text) = std::fs::read_to_string(settings) {
         for line in text.lines().rev() {
             if let Some((key, value)) = line.split_once('=')
                 && key.trim().eq_ignore_ascii_case("pipeline_cache_dir")
             {
-                let dir = value.trim().trim_matches('"');
-                if !dir.is_empty() {
+                let dir = value.split([';', '#']).next().unwrap_or_default().trim().trim_matches('"').trim();
+                if !dir.is_empty() && !dir.eq_ignore_ascii_case("default") {
                     return PathBuf::from(dir);
                 }
                 break;
@@ -2491,8 +2493,10 @@ mod tests {
         assert_eq!(folder(&cfg), cache.join("pipelines"));
         let data = root.join("data/1234ABCD");
         std::fs::create_dir_all(&data)?;
+        std::fs::write(data.join("settings.ini"), "pipeline_cache_dir = default ; reset")?;
+        assert_eq!(folder(&cfg), cache.join("pipelines"));
         let custom = root.join("my pipelines");
-        std::fs::write(data.join("settings.ini"), format!("pipeline_cache_dir = {}", custom.display()))?;
+        std::fs::write(data.join("settings.ini"), format!("pipeline_cache_dir = {} ; mine", custom.display()))?;
         assert_eq!(folder(&cfg), custom);
         cfg.overrides.insert("LARP_PIPELINE_CACHE_DIR".into(), data.display().to_string());
         assert_eq!(folder(&cfg), data);

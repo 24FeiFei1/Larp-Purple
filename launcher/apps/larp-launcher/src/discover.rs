@@ -487,7 +487,7 @@ pub fn game(root: &Path, steam: &[PathBuf], xbox: &[PathBuf]) -> Option<PathBuf>
         .find_map(|dir| resolve_executable(&dir))
 }
 
-pub(crate) const UNSET_TITLE_ID: &str = "00000000";
+pub const UNSET_TITLE_ID: &str = "00000000";
 
 pub(crate) fn valid_title_id(id: &str) -> bool {
     id.len() == 8 && id.bytes().all(|b| b.is_ascii_hexdigit())
