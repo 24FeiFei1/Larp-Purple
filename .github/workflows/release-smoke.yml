@@ -75,7 +75,16 @@ jobs:
           $smoke = Start-Process -FilePath $launcher -ArgumentList '--self-test' -WorkingDirectory $install -RedirectStandardOutput $stdout -Wait -PassThru
           $result = Get-Content -LiteralPath $stdout -Raw
           if ($smoke.ExitCode -ne 0 -or $result -notmatch '^PASS ') { throw 'Launcher self-test failed' }
-          "$firstLine and launcher self-test passed. Game files and a physical GPU were unavailable."
+          $manifest = "$install/bin/version.json"
+          $old = Get-Content -Raw $manifest | ConvertFrom-Json
+          $old.version = 'v0.7.0'
+          $old | ConvertTo-Json | Set-Content $manifest
+          $stdout = Join-Path $download 'update.json'
+          $probe = Start-Process -FilePath $launcher -ArgumentList '--check-update --json' -WorkingDirectory $install -RedirectStandardOutput $stdout -Wait -PassThru -WindowStyle Hidden
+          $found = Get-Content -Raw $stdout | ConvertFrom-Json
+          if ($probe.ExitCode -ne 0 -or $found.status -ne 'update_available' -or $found.latest_tag -ne $tag -or
+              !$found.has_checksums -or $found.asset_name -ne $zip[0].Name) { throw 'Published ZIP not found by the updater' }
+          "$firstLine and launcher self-test passed. The updater found $tag and its checksum. Game files and a physical GPU were unavailable."
 
   standalone:
     if: github.event_name == 'workflow_dispatch' && inputs.build_run != ''

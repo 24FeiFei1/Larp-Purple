@@ -6,7 +6,7 @@ Get the newest Windows ZIP from [Larp-Purple Releases](https://github.com/24FeiF
 
 Back up your saves. To verify the ZIP, run `Get-FileHash -Algorithm SHA256 "C:\path\to\your-download.zip"` in PowerShell and compare the result with the release’s `SHA256SUMS.txt`.
 
-- **Standalone ZIP (`-windows-x64-standalone.zip`)**. Extract the entire archive into an empty folder. Run **`Setup.cmd`** once while online. Wait for “Ready” before opening the launcher. If Windows reports a missing Visual C++ runtime file, install the [Microsoft Visual C++ Redistributable (x64)](https://aka.ms/vc14/vc_redist.x64.exe).
+- **Standalone ZIP**. Extract the entire archive into an empty permanent folder. Open larp-launcher.exe. The first Play installs Direct3D 12 if missing. To prepare it manually, run Setup.cmd while online. If Windows reports a missing Visual C++ runtime file, install the [Microsoft Visual C++ Redistributable (x64)](https://aka.ms/vc14/vc_redist.x64.exe).
 - **Overlay ZIP (`-windows-x64.zip`)**. Follow the [archived setup instructions](#older-releases) for the matching 0.7.0-hotfix2 base.
 
 Open `larp-launcher.exe`, choose the folder containing your game’s executable or `MicrosoftGame.config`, and click **Play**. For the first standalone launch, use the game’s own upscaler and leave Frame Generation off.
@@ -25,7 +25,7 @@ On a cold cache, some titles continue compiling pipelines while their first scen
 
 ## NVIDIA DLSS and Frame Generation
 
-The standalone ZIP includes SDL3. DLSS and NVIDIA Frame Generation need separate NVIDIA libraries. If you already have a compatible NVIDIA runtime, copy its `bin/streamline` and `bin/dlss` folders into this installation, keeping the accompanying notices. Keep the Streamline DLLs together. For DLSS Ray Reconstruction, `nvngx_dlssd.dll` must also be present.
+The standalone ZIP includes SDL3. Close the game and select **Tools → Download Streamline** to install the production x64 files from [NVIDIA Streamline 2.14.16](https://github.com/NVIDIA-RTX/Streamline/releases/tag/v2.14.16). The launcher checks the archive digest and the NVIDIA signatures on the NGX DLLs. Reinstalling keeps the old folder as bin/streamline-backup-*. Review [NVIDIA’s SDK terms](https://github.com/NVIDIA-RTX/Streamline/blob/v2.14.16/external/ngx-sdk/license.txt) before installing. The separate DLSS 5 NR model is not part of this SDK.
 
 If you see a missing `sl.interposer.dll` message, turn Frame Generation off until the Streamline files are installed. If the DLSS upscaler files are also missing, choose the game's own upscaler.
 

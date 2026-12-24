@@ -58,12 +58,16 @@ Expand-Archive (Get-ChildItem dist/*.zip).FullName install
 Test-Manifest install
 Push-Location install
 try {
+    $probe = Start-Process ./larp-launcher.exe -ArgumentList '--check-update --json' -RedirectStandardOutput check.json -Wait -PassThru -WindowStyle Hidden
+    $check = Get-Content -Raw check.json | ConvertFrom-Json
+    if ($probe.ExitCode -ne 0 -or $check.status -ne 'up_to_date') { throw 'Update check failed before setup' }
+    Write-Output $check
     foreach ($pass in 1..2) {
         cmd.exe /d /c 'Setup.cmd <nul'
         if (!(Test-Path bin/D3D12/D3D12Core.dll)) { throw 'Setup failed' }
     }
     foreach ($test in '--inventory','--self-test') {
-        $process = Start-Process ./larp-launcher.exe -ArgumentList $test -RedirectStandardOutput result.txt -Wait -PassThru
+        $process = Start-Process ./larp-launcher.exe -ArgumentList $test -RedirectStandardOutput result.txt -Wait -PassThru -WindowStyle Hidden
         $result = Get-Content result.txt -Raw
         Write-Output $result
         $pattern = if ($test -eq '--inventory') { '^Verified v0\.8\.2 \(' } else { '^PASS ' }

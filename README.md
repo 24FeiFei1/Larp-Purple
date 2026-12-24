@@ -22,7 +22,7 @@ Set your graphics and HDR preferences, back up saves, and gather launch diagnost
 
 Download the newest Windows ZIP from [GitHub Releases](https://github.com/24FeiFei1/Larp-Purple/releases). Back up your saves and check the ZIP against the release’s `SHA256SUMS.txt`.
 
-- **`-standalone.zip`**. Extract it into an empty folder. Run **`Setup.cmd`** once before opening the launcher. It downloads Microsoft Direct3D 12 from NuGet (34 MB), checks its SHA-256 and signature, and installs it locally.
+- **Standalone ZIP**. Extract outside Temp and open larp-launcher.exe. The first Play downloads Microsoft Direct3D 12 from NuGet (34 MB) if missing. Setup.cmd remains available for manual installation. For NVIDIA DLSS and Frame Generation, select **Tools → Download Streamline** (276 MB).
 - **`-windows-x64.zip`**. Copy the matching 0.7.0-hotfix2 base into a separate folder and extract the ZIP into that copy. [Archived setup instructions](docs/releases.md#older-releases).
 
 Open `larp-launcher.exe`, select the folder with your game’s executable or `MicrosoftGame.config`, and click **Play**. [System requirements and known issues](COMPATIBILITY.md) · [Full setup and rollback instructions](docs/releases.md).

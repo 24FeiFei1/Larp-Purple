@@ -261,11 +261,13 @@ Requires an x86-64-v3 CPU, a supported Direct3D 12 GPU and driver, and a
 legally obtained title directory. Source and build instructions: $sourceUrl
 
 1. Verify the ZIP against the published SHA256SUMS.txt.
-2. Extract to a permanent folder outside Temp. Run Setup.cmd once to download and verify
-   Microsoft Direct3D 12 1.620.2 from NuGet. Then open larp-launcher.exe.
+2. Extract to a permanent folder outside Temp. Open larp-launcher.exe.
+   First Play downloads Microsoft Direct3D 12 1.620.2 from NuGet if missing.
+   Setup.cmd also installs it manually. Internet access is needed once.
 3. Select the title directory. Start with the title's own upscaler and
    Frame Generation off. The first launch builds shaders during loading.
-   Optional upscalers require compatible libraries.
+   For NVIDIA DLSS, open Tools > Download Streamline (276 MB).
+   Review the NVIDIA license at https://github.com/NVIDIA-RTX/Streamline/releases/tag/v2.14.16
 4. If a Visual C++ runtime dependency is missing, install Microsoft's
    supported x64 Visual C++ Redistributable.
    https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170#latest-supported-redistributable-version
