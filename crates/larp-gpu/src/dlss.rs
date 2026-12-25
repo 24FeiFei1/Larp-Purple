@@ -328,8 +328,29 @@ pub fn missing(upscaler: u32, why: &str) {
 /// grid: [`render_size`]); from any thread, taken at the title's frame
 /// reset.
 pub fn ask_scale(scale: f64) {
+    set_scale(scale, false);
+}
+
+/// Let consecutive DLSS menu steps settle before rebuilding the render targets.
+/// Direct requests (including the live controller) retain their original timing.
+pub fn ask_menu_scale(scale: f64) {
+    set_scale(scale, true);
+}
+
+static MENU_SCALE: Mutex<Option<(u32, Instant)>> = Mutex::new(None);
+const MENU_SETTLE: Duration = Duration::from_millis(750);
+
+fn set_scale(scale: f64, menu: bool) {
     let bits = (scale as f32).to_bits();
-    if ASKED_SCALE.swap(bits, Relaxed) != bits {
+    let mut edit = MENU_SCALE.lock().unwrap_or_else(|e| e.into_inner());
+    let taken = TAKEN.load(Relaxed);
+    let changed = ASKED_SCALE.swap(bits, Relaxed) != bits;
+    if changed || !menu {
+        *edit = (menu && upscaler_of(taken) == DLSS && taken as u32 != bits)
+            .then(|| (bits, Instant::now()));
+    }
+    drop(edit);
+    if changed {
         crate::sampler::render_scale_changed();
     }
 }
@@ -648,6 +669,17 @@ fn taken() -> u64 {
     }
 }
 
+fn scale_reset_due(taken: u64, asked: u64, edit: impl FnOnce() -> Option<(u32, Duration)>) -> bool {
+    if taken == NOT_TAKEN || taken == asked {
+        return false;
+    }
+    if upscaler_of(taken) != DLSS || upscaler_of(asked) != DLSS {
+        return true;
+    }
+    !matches!(edit(), Some((bits, age)) if bits == asked as u32 && age < MENU_SETTLE)
+}
+
+/// Once a menu edit settles, retry the request until the title takes it.
 /// The title's render thread begins a frame: while what is asked is not
 /// what the title was answered with, its request for the frame reset is
 /// raised, here and on this thread so that the frame's end finds it at its
@@ -660,7 +692,13 @@ pub fn render_frame_begins(token: u64) {
     let request = RESET_REQUEST.load(Relaxed);
     let taken = TAKEN.load(Relaxed);
     let boot_pending = BOOT_RESET_PENDING.load(Relaxed);
-    if request != 0 && ((taken != NOT_TAKEN && taken != asked_for()) || boot_pending) {
+    if request == 0 {
+        return;
+    }
+    if boot_pending || (taken != NOT_TAKEN && scale_reset_due(taken, asked_for(), || {
+        let edit = MENU_SCALE.lock().unwrap_or_else(|e| e.into_inner());
+        edit.as_ref().map(|(bits, at)| (*bits, at.elapsed()))
+    })) {
         // SAFETY: the title's global in its mapped image, a byte its own
         // code sets to 1 (`frame_reset_request`) and reads on its update
         // and render threads.
@@ -4616,6 +4654,32 @@ mod tests {
         GRID, History, MAX_TILES, jitter_phase_count_with, lit_scale, parse_jitter_32,
         parse_negate_jitter, scaled_size,
     };
+
+    #[test]
+    fn purple_dlss_menu_burst_only_requests_the_final_scale() {
+        use super::{DLSS, FSR, NOT_TAKEN, UPSCALER_SHIFT, scale_reset_due};
+        use std::time::Duration;
+        let pack = |mode: u32, scale: f32| (u64::from(mode) << UPSCALER_SHIFT) | u64::from(scale.to_bits());
+        let initial = pack(DLSS, 0.75);
+        let mut taken = initial;
+        let mut resets = Vec::new();
+        for (at, scale) in [(0, 2.0 / 3.0), (686, 0.58), (912, 0.5)] {
+            let asked = pack(DLSS, scale);
+            let next = match at { 0 => 686, 686 => 912, _ => 2000 };
+            for ms in (at..next).step_by(16) {
+                if scale_reset_due(taken, asked, || Some((scale.to_bits(), Duration::from_millis(ms - at)))) {
+                    resets.push(asked);
+                    taken = asked;
+                }
+            }
+        }
+        assert_eq!(resets, [pack(DLSS, 0.5)]);
+        assert!(!scale_reset_due(initial, initial, || unreachable!()));
+        assert!(!scale_reset_due(NOT_TAKEN, initial, || unreachable!()));
+        assert!(scale_reset_due(initial, pack(FSR, 0.5), || unreachable!()));
+        assert!(scale_reset_due(initial, taken, || None));
+        assert!(scale_reset_due(initial, taken, || Some((0.58f32.to_bits(), Duration::ZERO))));
+    }
 
     #[test]
     fn a_dispatch_over_a_second_after_the_last_restarts_history_once() {

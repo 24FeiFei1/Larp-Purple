@@ -212,7 +212,7 @@ fn self_test() -> Result<()> {
     let args = launch::args(&dir.join(&l.plan.title), "series-x", &Map::new())?;
     ensure!(args[0] == "run" && args[2] == "--execute");
     println!(
-        "PASS v0.8.2 runtimes=0.8,0.7,0.6 semver=unlocked rules={} undo=ok cap144=14468us migration=ok decline=20 matrix=24 spawn=0",
+        "PASS v0.8.3 runtimes=0.8,0.7,0.6 semver=unlocked rules={} undo=ok cap144=14468us migration=ok decline=20 matrix=24 spawn=0",
         l.rules.rules.len()
     );
     Ok(())

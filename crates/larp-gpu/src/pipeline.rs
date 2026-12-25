@@ -1298,7 +1298,7 @@ pub(crate) fn host_pipeline<'a>(this: This) -> Option<&'a host::HostPipeline> {
         return None;
     }
     let p = pipeline(this);
-    if !crate::dof::enabled() && p.dof_action == crate::dof::Action::SubstituteSkipComposite {
+    if p.dof_action == crate::dof::Action::SubstituteSkipComposite && !crate::dof::enabled() {
         if let Some(sub) = DOF_SKIP_COMPOSITE.get().and_then(|pending| make::ready(pending)) {
             return Some(sub);
         }
@@ -1446,13 +1446,11 @@ fn dof_skip_composite_ready() -> bool {
     DOF_SKIP_COMPOSITE.get().is_some_and(|pending| make::is_ready(pending))
 }
 
-fn dof_should_skip(action: crate::dof::Action, dof_enabled: bool, skip_composite_ready: bool) -> bool {
-    if dof_enabled {
-        return false;
-    }
+#[inline]
+fn dof_should_skip(action: crate::dof::Action, enabled: impl FnOnce() -> bool, ready: impl FnOnce() -> bool) -> bool {
     match action {
-        crate::dof::Action::Skip => true,
-        crate::dof::Action::SkipWhenComputeCompositeReady => skip_composite_ready,
+        crate::dof::Action::Skip => !enabled(),
+        crate::dof::Action::SkipWhenComputeCompositeReady => !enabled() && ready(),
         crate::dof::Action::Keep | crate::dof::Action::SubstituteSkipComposite => false,
     }
 }
@@ -1462,7 +1460,7 @@ pub(crate) fn is_skipped(this: This) -> bool {
         return false;
     }
     let p = pipeline(this);
-    p.skipped || dof_should_skip(p.dof_action, crate::dof::enabled(), dof_skip_composite_ready())
+    p.skipped || dof_should_skip(p.dof_action, crate::dof::enabled, dof_skip_composite_ready)
 }
 
 /// Counts a draw or dispatch of `this` intentionally skipped or dropped
@@ -1476,7 +1474,7 @@ pub(crate) fn note_drop(this: This) {
         skipped_shader(&p.shaders)
             .map(|hash| format!("skipped shader {hash}"))
             .or_else(|| {
-                dof_should_skip(p.dof_action, crate::dof::enabled(), dof_skip_composite_ready())
+                dof_should_skip(p.dof_action, crate::dof::enabled, dof_skip_composite_ready)
                     .then(|| "depth of field disabled (LARP_DOF=0)".to_owned())
             })
             .or_else(|| {
@@ -2272,16 +2270,20 @@ pub(crate) mod shed_tests {
     #[test]
     fn dof_compute_blur_only_skips_when_skip_composite_is_ready() {
         use crate::dof::Action;
+        for action in [Action::Keep, Action::SubstituteSkipComposite] {
+            assert!(!dof_should_skip(action, || unreachable!(), || unreachable!()));
+        }
+        assert!(!dof_should_skip(Action::SkipWhenComputeCompositeReady, || true, || unreachable!()));
         // DoF enabled: never skip any DoF action.
-        assert!(!dof_should_skip(Action::Skip, true, true));
-        assert!(!dof_should_skip(Action::SkipWhenComputeCompositeReady, true, true));
+        assert!(!dof_should_skip(Action::Skip, || true, || true));
+        assert!(!dof_should_skip(Action::SkipWhenComputeCompositeReady, || true, || true));
         // DoF disabled: compute blur runs until CS_SkipComposite is compiled and ready.
-        assert!(!dof_should_skip(Action::SkipWhenComputeCompositeReady, false, false));
-        assert!(dof_should_skip(Action::SkipWhenComputeCompositeReady, false, true));
+        assert!(!dof_should_skip(Action::SkipWhenComputeCompositeReady, || false, || false));
+        assert!(dof_should_skip(Action::SkipWhenComputeCompositeReady, || false, || true));
         // Blended pixel composites skip regardless of CS_SkipComposite; Keep / Substitute never skip.
-        assert!(dof_should_skip(Action::Skip, false, false));
-        assert!(!dof_should_skip(Action::Keep, false, true));
-        assert!(!dof_should_skip(Action::SubstituteSkipComposite, false, true));
+        assert!(dof_should_skip(Action::Skip, || false, || false));
+        assert!(!dof_should_skip(Action::Keep, || false, || true));
+        assert!(!dof_should_skip(Action::SubstituteSkipComposite, || false, || true));
         // An uncompiled Pending must not report ready.
         let pending = make::Pending::new(Vec::new(), None);
         assert!(!make::is_ready(&pending));

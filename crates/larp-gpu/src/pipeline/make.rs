@@ -724,38 +724,41 @@ pub(crate) fn ready(p: &Arc<Pending>) -> Option<&HostPipeline> {
             super::created::note_dispatched_compute(&p.key);
         }
     }
-    if p.made.get().is_none() {
-        start(p, REQUESTED);
-        match budgeted_wait(
-            p.blocks_draw(),
-            p.base.is_some(),
-            p.dropped_once.load(Ordering::Relaxed),
-            pipeline_wait_budget(),
-            quad_variant_waits(),
-        ) {
-            BudgetedWait::SkipQuadVariant => {
-                // `quad_mask` variant: `draw::State::quad_pipeline` seamlessly falls
-                // back to the already-compiled `base` pipeline while workers compile
-                // this variant in the background. Spend 0 ms of the frame's wait
-                // budget so normal pipelines keep the full budget.
+    // First-use accounting above also applies to prewarmed pipelines. A
+    // published result is immutable, including a failed compilation.
+    if let Some(result) = p.made.get() {
+        return result.as_ref();
+    }
+    start(p, REQUESTED);
+    match budgeted_wait(
+        p.blocks_draw(),
+        p.base.is_some(),
+        p.dropped_once.load(Ordering::Relaxed),
+        pipeline_wait_budget(),
+        quad_variant_waits(),
+    ) {
+        BudgetedWait::SkipQuadVariant => {
+            // `quad_mask` variant: `draw::State::quad_pipeline` seamlessly falls
+            // back to the already-compiled `base` pipeline while workers compile
+            // this variant in the background. Spend 0 ms of the frame's wait
+            // budget so normal pipelines keep the full budget.
+        }
+        BudgetedWait::Wait(budget) => {
+            wait_budgeted(p, frame, budget);
+            if p.made.get().is_none() && crate::viking_drop::over(Arc::as_ptr(p) as usize) {
+                // This pipeline has exhausted its compile grace window;
+                // the next ask waits in full so an unknown one-time draw
+                // can never be lost forever.
+                p.dropped_once.store(true, Ordering::Relaxed);
             }
-            BudgetedWait::Wait(budget) => {
-                wait_budgeted(p, frame, budget);
-                if p.made.get().is_none() && crate::viking_drop::over(Arc::as_ptr(p) as usize) {
-                    // This pipeline has exhausted its compile grace window;
-                    // the next ask waits in full so an unknown one-time draw
-                    // can never be lost forever.
-                    p.dropped_once.store(true, Ordering::Relaxed);
-                }
-            }
-            BudgetedWait::DefaultPath => {
-                if waits_for_all() {
-                    wait_for(p, frame);
-                } else {
-                    wait(p, frame);
-                    if p.made.get().is_none() && p.lasting() && p.asked.load(Ordering::Relaxed) == frame {
-                        wait_lasting(p, frame);
-                    }
+        }
+        BudgetedWait::DefaultPath => {
+            if waits_for_all() {
+                wait_for(p, frame);
+            } else {
+                wait(p, frame);
+                if p.made.get().is_none() && p.lasting() && p.asked.load(Ordering::Relaxed) == frame {
+                    wait_lasting(p, frame);
                 }
             }
         }
@@ -4258,6 +4261,19 @@ mod tests {
             rr_raw: OnceLock::new(),
         });
         Arc::new(Pending::new(vec![shader], None))
+    }
+
+    #[test]
+    fn purple_completed_failure_records_first_use_without_requeueing() {
+        let p = pending("compute", "0123456789abcdef");
+        assert!(p.made.set(None).is_ok());
+        assert_eq!(p.asked.load(Ordering::Relaxed), u64::MAX);
+        let state = p.queue_state.load(Ordering::Relaxed);
+        for _ in 0..128 {
+            assert!(ready(&p).is_none());
+        }
+        assert_ne!(p.asked.load(Ordering::Relaxed), u64::MAX);
+        assert_eq!(p.queue_state.load(Ordering::Relaxed), state);
     }
 
     #[test]

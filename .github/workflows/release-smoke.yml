@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       build_run:
-        description: Windows build run to package for the 0.8.2 draft
+        description: Windows build run to package for the 0.8.3 draft
         type: string
         required: false
   release:
@@ -76,7 +76,7 @@ jobs:
           $result = Get-Content -LiteralPath $stdout -Raw
           if ($smoke.ExitCode -ne 0 -or $result -notmatch '^PASS ') { throw 'Launcher self-test failed' }
           $manifest = "$install/bin/version.json"
-          if ($tag -ne 'v0.8.2') { return }
+          if ($tag -ne 'v0.8.3') { return }
           $old = Get-Content -Raw $manifest | ConvertFrom-Json
           $old.version = 'v0.7.0'
           $old | ConvertTo-Json | Set-Content $manifest
@@ -88,11 +88,11 @@ jobs:
           "$firstLine and launcher self-test passed. The updater found $tag and its checksum. Game files and a physical GPU were unavailable."
 
       - uses: actions/checkout@v4
-        if: github.event.release.tag_name == 'v0.8.2'
+        if: github.event.release.tag_name == 'v0.8.3'
         with:
           persist-credentials: false
       - name: Apply the published update to an isolated installation
-        if: github.event.release.tag_name == 'v0.8.2'
+        if: github.event.release.tag_name == 'v0.8.3'
         working-directory: launcher
         env:
           CARGO_PROFILE_TEST_DEBUG: 0
@@ -125,7 +125,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $draft = gh release view v0.8.2 --json isDraft,targetCommitish | ConvertFrom-Json
+          $draft = gh release view v0.8.3 --json isDraft,targetCommitish | ConvertFrom-Json
           if (!$draft.isDraft -or $draft.targetCommitish -ne $env:GITHUB_SHA) { throw 'Expected a draft for this commit' }
-          gh release upload v0.8.2 --clobber (Get-ChildItem dist/*.zip).FullName dist/SHA256SUMS.txt
+          gh release upload v0.8.3 --clobber (Get-ChildItem dist/*.zip).FullName dist/SHA256SUMS.txt
           if ($LASTEXITCODE) { throw 'Could not attach release files' }

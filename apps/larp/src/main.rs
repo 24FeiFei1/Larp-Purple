@@ -273,7 +273,7 @@ mod mimalloc_option_tests {
 #[derive(Parser)]
 #[command(
     name = "larp",
-    version = "0.8.2",
+    version = "0.8.3",
     about = "Larp-Purple - Run an Xbox Series title natively on Windows"
 )]
 struct Cli {

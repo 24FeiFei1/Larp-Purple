@@ -44,10 +44,10 @@ $params = @{
     LauncherPath = 'build/larp-launcher.exe'
     NoticesDirectory = 'build/notices'
     OutputDirectory = 'dist'
-    Version = 'v0.8.2'
+    Version = 'v0.8.3'
     SourceCommit = $sha
     RustVersion = $compiler
-    CacheImpact = 'FULL'
+    CacheImpact = 'NONE'
     Mode = 'Standalone'
     ReviewedDependencies = 'previous/review.json'
     CacheEpoch = 'v082-a'
@@ -67,13 +67,13 @@ try {
         if (!(Test-Path bin/D3D12/D3D12Core.dll)) { throw 'Setup failed' }
     }
     $engineVersion = & ./bin/larp.exe --version
-    if ($LASTEXITCODE -ne 0 -or $engineVersion -notmatch '0\.8\.2') { throw "Engine failed to start: $engineVersion" }
+    if ($LASTEXITCODE -ne 0 -or $engineVersion -notmatch '0\.8\.3') { throw "Engine failed to start: $engineVersion" }
     Write-Output $engineVersion
     foreach ($test in '--inventory','--self-test') {
         $process = Start-Process ./larp-launcher.exe -ArgumentList $test -RedirectStandardOutput result.txt -Wait -PassThru -WindowStyle Hidden
         $result = Get-Content result.txt -Raw
         Write-Output $result
-        $pattern = if ($test -eq '--inventory') { '^Verified v0\.8\.2 \(' } else { '^PASS ' }
+        $pattern = if ($test -eq '--inventory') { '^Verified v0\.8\.3 \(' } else { '^PASS ' }
         if ($process.ExitCode -ne 0 -or $result -notmatch $pattern) { throw "$test failed" }
     }
 } finally {
